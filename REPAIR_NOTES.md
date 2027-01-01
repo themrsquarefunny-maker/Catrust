@@ -182,8 +182,8 @@ subgroup "Grupo (1)" but the object not inside. Root causes found in code
    and between groups (exactly once, no loss). All pass on emulator API 34.
 
 Verified: Tests run `53176777711` (JVM + emulator jobs green, incl. the new
-tests; suite now 15 JVM hierarchy + convert test + 4 drag-adapter + 2
-instrumented + 9 Espresso = 30 checks). Caveat stands: emulator/synthetic
+tests; suite now 19 JVM hierarchy + 4 drag-adapter + 2 instrumented +
+11 Espresso = 36 tests). Caveat stands: emulator/synthetic
 gestures cannot 100% reproduce a specific finger path on a specific phone;
 the new build (below) should be retested manually with the exact sequence.
 
