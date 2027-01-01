@@ -120,7 +120,7 @@ class GroupUiTest {
         // Visible list: Background(0), DragMe(1), MyGroup(2). Long-press drag
         // DragMe down onto the group header, like a user would.
         onView(withId(R.id.recycler_view)).perform(
-            actionOnItemAtPosition(1, dragToPosition(2))
+            actionOnItemAtPosition<RecyclerView.ViewHolder>(1, dragToPosition(2))
         )
 
         // Regression: the object used to disappear after being put into a group.
@@ -189,7 +189,7 @@ class GroupUiTest {
             Swipe.SLOW,
             centerCoordinatesOf(targetPosition - 1),
             centerCoordinatesOf(targetPosition),
-            Press.LONG_PRESS
+            Press.FINGER
         )
     }
 
