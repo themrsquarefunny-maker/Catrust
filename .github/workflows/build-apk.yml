@@ -67,10 +67,12 @@ jobs:
           if [ "$status" -ne 0 ]; then
             echo "## Build log (last 300 lines)" >> "$GITHUB_STEP_SUMMARY"
             tail -n 300 build.log >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::===== What went wrong section ====="
-            grep -A 45 "What went wrong" build.log | head -n 46 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
-            echo "::error::===== Error-like lines ====="
-            grep -E "^e: |\.kt:[0-9]+:[0-9]+:|\.java:[0-9]+:|caused by:|Unresolved|Cannot|error:|FAILURE|Execution failed" build.log | grep -v "Process completed" | head -n 40 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
+            echo "::error::===== Compiler errors (e:) ====="
+            grep -E "^e: |\.java:[0-9]+: error:" build.log | head -n 40 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
+            if ! grep -qE "^e: " build.log; then
+              echo "::error::===== No e: lines; What went wrong section ====="
+              grep -A 35 "What went wrong" build.log | head -n 36 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
+            fi
             exit "$status"
           fi
 
@@ -110,10 +112,12 @@ jobs:
           if [ "$status" -ne 0 ]; then
             echo "## Build log (last 300 lines)" >> "$GITHUB_STEP_SUMMARY"
             tail -n 300 build.log >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::===== What went wrong section ====="
-            grep -A 45 "What went wrong" build.log | head -n 46 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
-            echo "::error::===== Error-like lines ====="
-            grep -E "^e: |\.kt:[0-9]+:[0-9]+:|\.java:[0-9]+:|caused by:|Unresolved|Cannot|error:|FAILURE|Execution failed" build.log | grep -v "Process completed" | head -n 40 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
+            echo "::error::===== Compiler errors (e:) ====="
+            grep -E "^e: |\.java:[0-9]+: error:" build.log | head -n 40 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
+            if ! grep -qE "^e: " build.log; then
+              echo "::error::===== No e: lines; What went wrong section ====="
+              grep -A 35 "What went wrong" build.log | head -n 36 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
+            fi
             exit "$status"
           fi
 
