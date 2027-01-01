@@ -314,6 +314,81 @@ public class GroupHierarchyTest {
 	}
 
 	@Test
+	public void nestedSubgroup_collapseExpandCycle_preservesItemInSubgroup() {
+		GroupSprite outer = addGroup("Grupo");
+		GroupSprite inner = addGroup("Grupo (1)");
+		GroupHierarchy.reparent(scene, inner, outer);
+		GroupItemSprite item = addItemToGroup(inner, "Mi actor u objeto (2)");
+		inner.setCollapsed(false);
+		outer.setCollapsed(true);
+
+		// Collapsed outer group: neither subgroup nor item are visible, but
+		// both must still exist in the scene list.
+		scene.checkForInvisibleSprites();
+		GroupHierarchy.reorderHierarchy(scene);
+		assertEquals(java.util.Arrays.asList("Background", "Grupo"),
+				names(GroupHierarchy.flattenVisible(scene)));
+		assertTrue(containsIdentity(item));
+		assertTrue(containsIdentity(inner));
+
+		// Expand outer: subgroup and its item appear in depth-first order.
+		outer.setCollapsed(false);
+		scene.checkForInvisibleSprites();
+		GroupHierarchy.reorderHierarchy(scene);
+		assertEquals(
+				java.util.Arrays.asList("Background", "Grupo", "Grupo (1)", "Mi actor u objeto (2)"),
+				names(GroupHierarchy.flattenVisible(scene)));
+		assertTrue(containsIdentity(item));
+		assertEquals(GroupHierarchy.getGroupId(inner), item.getParentGroupId());
+
+		// Collapse and expand again (repeat toggle must be lossless).
+		outer.setCollapsed(true);
+		scene.checkForInvisibleSprites();
+		GroupHierarchy.reorderHierarchy(scene);
+		assertEquals(java.util.Arrays.asList("Background", "Grupo"),
+				names(GroupHierarchy.flattenVisible(scene)));
+		outer.setCollapsed(false);
+		scene.checkForInvisibleSprites();
+		GroupHierarchy.reorderHierarchy(scene);
+		assertEquals(
+				java.util.Arrays.asList("Background", "Grupo", "Grupo (1)", "Mi actor u objeto (2)"),
+				names(GroupHierarchy.flattenVisible(scene)));
+		assertEquals(4, scene.getSpriteList().size());
+	}
+
+	@Test
+	public void nestedSubgroup_itemDirectlyInOuterGroup_survivesCollapseExpand() {
+		GroupSprite outer = addGroup("Grupo");
+		GroupSprite inner = addGroup("Grupo (1)");
+		GroupHierarchy.reparent(scene, inner, outer);
+		GroupItemSprite item = addItemToGroup(outer, "Item");
+		inner.setCollapsed(false);
+		outer.setCollapsed(false);
+
+		scene.checkForInvisibleSprites();
+		GroupHierarchy.reorderHierarchy(scene);
+		assertEquals(
+				java.util.Arrays.asList("Background", "Grupo", "Grupo (1)", "Item"),
+				names(GroupHierarchy.flattenVisible(scene)));
+
+		outer.setCollapsed(true);
+		scene.checkForInvisibleSprites();
+		GroupHierarchy.reorderHierarchy(scene);
+		assertEquals(java.util.Arrays.asList("Background", "Grupo"),
+				names(GroupHierarchy.flattenVisible(scene)));
+		assertTrue(containsIdentity(item));
+		assertTrue(containsIdentity(inner));
+
+		outer.setCollapsed(false);
+		scene.checkForInvisibleSprites();
+		GroupHierarchy.reorderHierarchy(scene);
+		assertEquals(
+				java.util.Arrays.asList("Background", "Grupo", "Grupo (1)", "Item"),
+				names(GroupHierarchy.flattenVisible(scene)));
+		assertEquals(GroupHierarchy.getGroupId(outer), item.getParentGroupId());
+	}
+
+	@Test
 	public void convert_groupItemToPlain_keepsScriptsAndLookPosition() {
 		GroupSprite group = addGroup("Group");
 		GroupItemSprite item = addItemToGroup(group, "Item");

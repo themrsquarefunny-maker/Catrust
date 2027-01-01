@@ -73,6 +73,10 @@ jobs:
             exit "$status"
           fi
 
+      - name: Audit APK size composition
+        if: always()
+        run: python3 .github/scripts/apk_size_audit.py $(ls -S catroid/build/outputs/apk/catroid/debug/*.apk | head -n 1)
+
       - name: Upload Pocket Code APK
         uses: actions/upload-artifact@v4
         with:

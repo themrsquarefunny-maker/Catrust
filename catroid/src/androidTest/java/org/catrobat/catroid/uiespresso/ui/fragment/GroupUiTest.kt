@@ -282,6 +282,72 @@ class GroupUiTest {
         onView(withText(expectedName)).check(matches(isDisplayed()))
     }
 
+    @Test
+    fun nestedGroups_expandCollapseCycle_itemStaysInsideSubgroup() {
+        val project = Project(
+            ApplicationProvider.getApplicationContext(), "GroupUiNestedCycleTest"
+        )
+        createdProjects.add(project.name)
+        val outer = GroupSprite("Grupo")
+        outer.setCollapsed(true)
+        project.defaultScene.addSprite(outer)
+        val inner = GroupSprite("Grupo (1)")
+        inner.setCollapsed(false)
+        project.defaultScene.addSprite(inner)
+        GroupHierarchy.reparent(project.defaultScene, inner, outer)
+        val item = Sprite("Mi actor u objeto (2)")
+        project.defaultScene.addSprite(item)
+        GroupHierarchy.reparent(project.defaultScene, item, inner)
+        projectManager.currentProject = project
+        projectManager.currentlyEditedScene = project.defaultScene
+        baseActivityTestRule.launchActivity()
+
+        assertEquals(
+            listOf("Background", "Grupo"),
+            visibleItemNames()
+        )
+        onView(withText("Mi actor u objeto (2)")).check(doesNotExist())
+
+        // Expand the outer group: subgroup and its object must appear.
+        onView(withText("Grupo")).perform(click())
+        assertEquals(
+            listOf("Background", "Grupo", "Grupo (1)", "Mi actor u objeto (2)"),
+            visibleItemNames()
+        )
+        onView(withText("Mi actor u objeto (2)")).check(matches(isDisplayed()))
+
+        // Collapse again: everything below the outer group disappears.
+        onView(withText("Grupo")).perform(click())
+        assertEquals(listOf("Background", "Grupo"), visibleItemNames())
+        onView(withText("Mi actor u objeto (2)")).check(doesNotExist())
+
+        // Expand once more: the object must come back, still inside the subgroup.
+        onView(withText("Grupo")).perform(click())
+        assertEquals(
+            listOf("Background", "Grupo", "Grupo (1)", "Mi actor u objeto (2)"),
+            visibleItemNames()
+        )
+        onView(withText("Mi actor u objeto (2)")).check(matches(isDisplayed()))
+        val scene = projectManager.currentlyEditedScene
+        val moved = scene.spriteList.firstOrNull { it.name == "Mi actor u objeto (2)" }
+        assertNotNull("Object must not be lost by collapse/expand cycles", moved)
+        assertTrue(moved is GroupItemSprite)
+        assertEquals(GroupHierarchy.getGroupId(inner), moved!!.parentGroupId)
+    }
+
+    private fun visibleItemNames(): List<String> {
+        var names: List<String> = emptyList()
+        val activity = baseActivityTestRule.activity
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .runOnMainSync {
+                val recyclerView = activity.findViewById<RecyclerView>(R.id.recycler_view)
+                val adapter = recyclerView.adapter
+                    as org.catrobat.catroid.ui.recyclerview.adapter.MultiViewSpriteAdapter
+                names = adapter.items.map { it.name }
+            }
+        return names
+    }
+
     private fun createProjectWithGroup(projectName: String): Project {
         val project = Project(ApplicationProvider.getApplicationContext(), projectName)
         createdProjects.add(project.name)
