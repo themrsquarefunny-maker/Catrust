@@ -161,7 +161,7 @@ jobs:
           PY
           if [ -f connected.log ]; then
             echo "::error::===== Emulator Gradle failure ====="
-            grep -E "^e: |\.java:[0-9]+: error:" connected.log | head -n 20 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
+            grep -E "^e: |\.java:[0-9]+: error:" connected.log | head -n 45 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
             grep -A 25 "What went wrong" connected.log | head -n 26 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
           fi
 
