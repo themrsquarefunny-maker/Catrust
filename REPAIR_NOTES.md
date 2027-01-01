@@ -101,12 +101,17 @@ handled by `removeGroupKeepChildren` and `checkForInvisibleSprites`.
 
 ## Pending / not yet runtime-verified (honest list)
 
-- On-device runtime tests still need to be run by hand or with an emulator:
-  group create/rename/delete, nested subgroups, drag between groups, import into
-  group, save/reopen a project with groups, run/stop group scripts, eye toggle
-  with nested groups, repeated add/delete of objects, and installing/running an
-  APK produced from the exported package. There are currently no automated
-  group unit tests in the repo.
+- Manual on-device interaction tests still need a human with a phone/emulator:
+  tapping through group creation, dragging with fingers, import-into-group UI,
+  save/reopen by hand, run/stop buttons, and installing/running an APK produced
+  from the exported package. What IS automated now (`.github/workflows/tests.yml`,
+  every PR): 16 JVM tests for `GroupHierarchy` (`GroupHierarchyTest`), 4
+  Robolectric tests for the drag adapter (`GroupDragAdapterTest`, regression for
+  the `-1` position crash), and 1 instrumented test executed on a real Android
+  emulator API 34 (`GroupInstrumentedTest`). Failures appear as PR annotations
+  with the assertion messages. Two legacy instrumented tests that referenced UI
+  deleted in the offline conversion were repaired/removed so the emulator job
+  compiles (`AddNewActorOrLookDialogTest`, `ReplaceApiKeyDialogTest`).
 - Dragging a group *header* moves the header row visually; its subtree is
   reparented/reordered on drop and the tree is rebuilt, so the final state is
   correct, but the intermediate drag looks like a single-row move.
