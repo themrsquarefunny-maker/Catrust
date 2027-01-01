@@ -36,6 +36,7 @@ import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.hasSibling
 import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -222,6 +223,63 @@ class GroupUiTest {
             moved is GroupItemSprite
         )
         assertEquals(GroupHierarchy.getGroupId(group), moved!!.parentGroupId)
+    }
+
+    @Test
+    fun realisticFlow_createObjectDragToGroupLeaveAndReturn_objectStillInGroup() {
+        val project = Project(
+            ApplicationProvider.getApplicationContext(), "GroupUiRealisticFlowTest"
+        )
+        createdProjects.add(project.name)
+        projectManager.currentProject = project
+        projectManager.currentlyEditedScene = project.defaultScene
+        baseActivityTestRule.launchActivity()
+
+        // 1) Create a group through the toolbar menu, like a user would.
+        val overflowDescription = ApplicationProvider.getApplicationContext<android.content.Context>()
+            .getString(androidx.appcompat.R.string.abc_action_menu_overflow_description)
+        onView(withContentDescription(overflowDescription)).perform(click())
+        onView(withText(R.string.new_group)).perform(click())
+        onView(withText(R.string.ok)).inRoot(isDialog()).perform(click())
+        val group = project.defaultScene.spriteList.filterIsInstance<GroupSprite>().first()
+        onView(withText(group.name)).check(matches(isDisplayed()))
+
+        // 2) Create an empty object through the + dialog.
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val expectedName = UniqueNameProvider().getUniqueNameInNameables(
+            context.getString(R.string.default_sprite_name),
+            project.defaultScene.spriteList
+        )
+        onView(withId(R.id.button_add)).perform(click())
+        onView(withId(R.id.dialog_new_look_empty_object)).perform(click())
+        onView(withText(R.string.ok)).inRoot(isDialog()).perform(click())
+        onView(withText(expectedName)).check(matches(isDisplayed()))
+
+        // 3) Drag the object (now below the collapsed group) up onto the group.
+        onView(withId(R.id.recycler_view)).perform(
+            actionOnItemAtPosition<RecyclerView.ViewHolder>(2, dragToPosition(1))
+        )
+        onView(withText(expectedName)).check(matches(isDisplayed()))
+
+        // 4) Open the background in the editor and come back.
+        val backgroundName = project.defaultScene.spriteList[0].name
+        onView(withText(backgroundName)).perform(click())
+        androidx.test.espresso.Espresso.pressBack()
+        onView(withText(expectedName)).check(matches(isDisplayed()))
+
+        val scene = projectManager.currentlyEditedScene
+        val moved = scene.spriteList.firstOrNull { it.name == expectedName }
+        assertNotNull("Object must still exist after leaving/returning", moved)
+        assertTrue(moved is GroupItemSprite)
+        assertEquals(GroupHierarchy.getGroupId(group), moved!!.parentGroupId)
+
+        // 5) Recreate the activity (configuration change / process return):
+        // the object must still be listed inside its group.
+        val activity = baseActivityTestRule.activity
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .runOnMainSync { activity.recreate() }
+        onView(withText(group.name)).check(matches(isDisplayed()))
+        onView(withText(expectedName)).check(matches(isDisplayed()))
     }
 
     private fun createProjectWithGroup(projectName: String): Project {
