@@ -233,13 +233,11 @@ public class MultiViewSpriteAdapter extends SpriteAdapter {
 		// The reparent is applied on drop in applyPendingDragReparent().
 		GroupSprite newParent;
 		if (target instanceof GroupSprite) {
-			if (targetPosition > sourcePosition) {
-				// Dragging downwards onto a group header enters that group.
-				newParent = (GroupSprite) target;
-			} else {
-				// Dragging upwards onto a group header leaves to its parent level.
-				newParent = GroupHierarchy.findParentGroup(items, target);
-			}
+			// Dropping onto a group header enters that group, whether the
+			// object comes from above or from below. (Continuing past the
+			// header to a row outside the group still leaves the group,
+			// because that row's parent then becomes the pending parent.)
+			newParent = (GroupSprite) target;
 		} else {
 			newParent = GroupHierarchy.findParentGroup(items, target);
 		}

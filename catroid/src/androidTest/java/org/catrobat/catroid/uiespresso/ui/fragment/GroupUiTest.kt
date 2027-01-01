@@ -164,6 +164,66 @@ class GroupUiTest {
         assertFalse(inScene.isHiddenByGroup)
     }
 
+    @Test
+    fun dragSpriteIntoCollapsedGroup_expandsGroupAndKeepsObjectVisible() {
+        val project = Project(
+            ApplicationProvider.getApplicationContext(), "GroupUiCollapsedDragTest"
+        )
+        createdProjects.add(project.name)
+        project.defaultScene.addSprite(Sprite("DragMe"))
+        val group = GroupSprite("MyGroup")
+        group.setCollapsed(true)
+        project.defaultScene.addSprite(group)
+        projectManager.currentProject = project
+        projectManager.currentlyEditedScene = project.defaultScene
+        baseActivityTestRule.launchActivity()
+
+        onView(withId(R.id.recycler_view)).perform(
+            actionOnItemAtPosition<RecyclerView.ViewHolder>(1, dragToPosition(2))
+        )
+
+        onView(withText("DragMe")).check(matches(isDisplayed()))
+        val scene = projectManager.currentlyEditedScene
+        val moved = scene.spriteList.firstOrNull { it.name == "DragMe" }
+        assertNotNull("DragMe must still exist in the scene", moved)
+        assertTrue(moved is GroupItemSprite)
+        assertFalse(
+            "Collapsed target group must expand on drop",
+            group.isCollapsed
+        )
+    }
+
+    @Test
+    fun dragSpriteFromBelowIntoGroup_entersGroup() {
+        val project = Project(
+            ApplicationProvider.getApplicationContext(), "GroupUiDragFromBelowTest"
+        )
+        createdProjects.add(project.name)
+        val group = GroupSprite("MyGroup")
+        group.setCollapsed(false)
+        project.defaultScene.addSprite(group)
+        project.defaultScene.addSprite(Sprite("DragMe"))
+        projectManager.currentProject = project
+        projectManager.currentlyEditedScene = project.defaultScene
+        baseActivityTestRule.launchActivity()
+
+        // Visible list: Background(0), MyGroup(1), DragMe(2). Drag DragMe up
+        // onto the group header above it.
+        onView(withId(R.id.recycler_view)).perform(
+            actionOnItemAtPosition<RecyclerView.ViewHolder>(2, dragToPosition(1))
+        )
+
+        onView(withText("DragMe")).check(matches(isDisplayed()))
+        val scene = projectManager.currentlyEditedScene
+        val moved = scene.spriteList.firstOrNull { it.name == "DragMe" }
+        assertNotNull("DragMe must still exist in the scene", moved)
+        assertTrue(
+            "Dropping on a group header from below must enter the group",
+            moved is GroupItemSprite
+        )
+        assertEquals(GroupHierarchy.getGroupId(group), moved!!.parentGroupId)
+    }
+
     private fun createProjectWithGroup(projectName: String): Project {
         val project = Project(ApplicationProvider.getApplicationContext(), projectName)
         createdProjects.add(project.name)
