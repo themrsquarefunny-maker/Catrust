@@ -25,8 +25,11 @@ import org.catrobat.catroid.content.Sprite;
 import org.catrobat.catroid.ui.recyclerview.adapter.MultiViewSpriteAdapter;
 import org.junit.Before;
 import org.junit.Test;
+import android.os.Build;
+
 import org.junit.runner.RunWith;
-import org.junit.runners.JUnit4;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +44,11 @@ import static org.junit.Assert.assertTrue;
  * may carry invalid positions and must never rebuild the hierarchy while the
  * drag is still running.
  */
-@RunWith(JUnit4.class)
+// Robolectric is required here: RecyclerView.Adapter.notify* touches
+// android.database.Observable, which is an uninitialized stub in plain
+// JVM unit tests (returnDefaultValues) and crashes with an NPE.
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P)
 public class GroupDragAdapterTest {
 
 	private Scene scene;
