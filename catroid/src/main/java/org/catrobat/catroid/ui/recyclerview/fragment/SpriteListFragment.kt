@@ -76,6 +76,7 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
 
     private var currentSprite: Sprite? = null
     private lateinit var currentScene: Scene
+    private var adapterReady = false
 
     internal inner class MultiViewTouchHelperCallback(adapterInterface: TouchHelperAdapterInterface?) :
         TouchHelperCallback(adapterInterface) {
@@ -83,6 +84,7 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
         override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
             super.onSelectedChanged(viewHolder, actionState)
             if (actionState == ItemTouchHelper.ACTION_STATE_IDLE) {
+                (adapter as? MultiViewSpriteAdapter)?.applyPendingDragReparent()
                 refreshTree()
             }
         }
@@ -170,6 +172,22 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
         }
         emptyView.setText(R.string.fragment_sprite_text_description)
         onAdapterReady()
+        adapterReady = true
+    }
+
+    /**
+     * The adapter displays a flattened copy of the scene list (groups expanded
+     * depth-first), not the scene list itself. Notifying the adapter alone
+     * therefore never shows sprites that were just added to the scene (new
+     * object dialog, backpack, imports): they only appeared after leaving and
+     * re-entering this screen. Rebuild the flattened tree instead.
+     */
+    override fun notifyDataSetChanged() {
+        if (adapterReady) {
+            refreshTree()
+        } else {
+            super.notifyDataSetChanged()
+        }
     }
 
     private fun refreshTree() {
@@ -300,8 +318,22 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
             val group = currentSprite as GroupSprite
             val imported = importProjectHelper.addObjectDataToNewSprite(null)
             if (imported != null) {
+                // Scene.addSprite silently ignores a sprite whose name
+                // already exists (Sprite.equals compares names only), which
+                // made "add object to group" lose the imported object.
+                var uniqueName = imported.name
+                var suffix = 1
+                val existingNames = currentScene.spriteList.map { it.name }.toSet()
+                while (uniqueName in existingNames) {
+                    suffix++
+                    uniqueName = "${imported.name} $suffix"
+                }
+                if (uniqueName != imported.name) {
+                    imported.rename(uniqueName)
+                }
                 currentScene.addSprite(imported)
                 GroupHierarchy.reparent(currentScene, imported, group)
+                group.setCollapsed(false)
             }
             currentSprite = null
             refreshTree()

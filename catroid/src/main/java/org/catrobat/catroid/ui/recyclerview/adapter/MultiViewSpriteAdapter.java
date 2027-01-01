@@ -44,6 +44,7 @@ import org.catrobat.catroid.ui.recyclerview.viewholder.ExtendedViewHolder;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -71,6 +72,9 @@ public class MultiViewSpriteAdapter extends SpriteAdapter {
 	private View backgroundView;
 	private Scene scene;
 	private OnGroupVisibilityClickListener visibilityListener;
+	private Sprite pendingMovedSprite;
+	private boolean pendingReparentSet;
+	private GroupSprite pendingNewParent;
 
 	public MultiViewSpriteAdapter(List<Sprite> items) {
 		this(items, null);
@@ -153,13 +157,15 @@ public class MultiViewSpriteAdapter extends SpriteAdapter {
 		}
 
 		if (holder.getItemViewType() == SPRITE_GROUP_ITEM) {
+			// Visibility of group items is decided solely by
+			// GroupHierarchy.flattenVisible (descendants of collapsed groups
+			// are not in this list at all). Never hide a row via layout
+			// height here: the transient collapsed flag defaults to true
+			// after conversion/XStream reload and used to make incorporated
+			// objects disappear from the list.
 			LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams
 					.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 			holder.itemView.setLayoutParams(params);
-			if (((GroupItemSprite) item).isCollapsed()) {
-				params.height = 0;
-				holder.itemView.setLayoutParams(params);
-			}
 		}
 
 		Bitmap lookData = null;
@@ -206,28 +212,101 @@ public class MultiViewSpriteAdapter extends SpriteAdapter {
 
 	@Override
 	public boolean onItemMove(int sourcePosition, int targetPosition) {
-		Scene currentScene = getScene();
-		if (currentScene == null || sourcePosition == 0 || targetPosition == 0
-				|| sourcePosition == targetPosition) {
-			return true;
+		// ItemTouchHelper may report NO_POSITION (-1) while a layout pass runs;
+		// indexing items with it crashed the app. Guard every position.
+		if (sourcePosition < 0 || targetPosition < 0
+				|| sourcePosition >= items.size() || targetPosition >= items.size()) {
+			return false;
+		}
+		if (sourcePosition == 0 || targetPosition == 0 || sourcePosition == targetPosition) {
+			return false;
 		}
 		Sprite moved = items.get(sourcePosition);
 		Sprite target = items.get(targetPosition);
-		if (moved == currentScene.getBackgroundSprite() || target == null) {
-			return true;
+		Scene currentScene = getScene();
+		if (moved == null || target == null
+				|| (currentScene != null && moved == currentScene.getBackgroundSprite())) {
+			return false;
 		}
 
+		// Only remember the intended parent here. Reparenting (which converts
+		// the sprite and rebuilds the visible list) while ItemTouchHelper is
+		// still dragging invalidates the dragged row and crashes RecyclerView.
+		// The reparent is applied on drop in applyPendingDragReparent().
 		GroupSprite newParent;
-		if (target instanceof GroupSprite && !((GroupSprite) target).isCollapsed()) {
+		if (target instanceof GroupSprite) {
+			// Dropping onto a group header enters that group, whether the
+			// object comes from above or from below. (Continuing past the
+			// header to a row outside the group still leaves the group,
+			// because that row's parent then becomes the pending parent.)
 			newParent = (GroupSprite) target;
 		} else {
 			newParent = GroupHierarchy.findParentGroup(items, target);
+			if (newParent == null && targetPosition > 0) {
+				// Releasing the object in the slot directly below a group
+				// header means "into this group" — especially for an empty
+				// group, whose header row is the only visible drop target.
+				// Without this, the object silently stayed at root level.
+				Sprite above = items.get(targetPosition - 1);
+				if (above instanceof GroupSprite) {
+					newParent = (GroupSprite) above;
+				}
+			}
 		}
-		GroupHierarchy.reparent(currentScene, moved, newParent);
-		items.clear();
-		items.addAll(GroupHierarchy.flattenVisible(currentScene));
-		notifyDataSetChanged();
-		return true;
+		pendingMovedSprite = moved;
+		pendingNewParent = newParent;
+		pendingReparentSet = true;
+
+		return super.onItemMove(sourcePosition, targetPosition);
+	}
+
+	/**
+	 * Applies the parent change requested during the last drag, once
+	 * ItemTouchHelper has released the row. Must be followed by a tree
+	 * refresh in the fragment. Safe to call when no drag happened.
+	 */
+	public void applyPendingDragReparent() {
+		if (!pendingReparentSet || pendingMovedSprite == null) {
+			pendingMovedSprite = null;
+			pendingNewParent = null;
+			pendingReparentSet = false;
+			return;
+		}
+		Sprite moved = pendingMovedSprite;
+		GroupSprite newParent = pendingNewParent;
+		pendingMovedSprite = null;
+		pendingNewParent = null;
+		pendingReparentSet = false;
+
+		Scene currentScene = getScene();
+		if (currentScene == null) {
+			return;
+		}
+		moved = GroupHierarchy.resolveInScene(currentScene, moved);
+		if (moved == null || moved == currentScene.getBackgroundSprite()) {
+			return;
+		}
+		boolean invalidTarget = newParent != null && (newParent == moved
+				|| (moved instanceof GroupSprite
+				&& GroupHierarchy.getDescendants(currentScene, (GroupSprite) moved).contains(newParent)));
+		if (!invalidTarget) {
+			Sprite effective = GroupHierarchy.reparent(currentScene, moved, newParent);
+			if (effective != null && effective != moved) {
+				for (int i = 0; i < items.size(); i++) {
+					if (items.get(i) == moved) {
+						items.set(i, effective);
+						break;
+					}
+				}
+			}
+			if (newParent != null) {
+				// A sprite dropped into a collapsed group must stay visible.
+				newParent.setCollapsed(false);
+				GroupHierarchy.reorderHierarchy(currentScene);
+			}
+			GroupHierarchy.applyVisualOrder(currentScene, new ArrayList<>(items));
+			GroupHierarchy.refreshStageVisibility(currentScene);
+		}
 	}
 
 	@Override

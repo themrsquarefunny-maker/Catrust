@@ -229,6 +229,19 @@ android {
         }
     }
 
+    // One APK per ABI: the universal debug APK bundled armeabi-v7a + arm64-v8a
+    // + x86 + x86_64 native libraries (measured 146.9 MiB of the 226.3 MiB APK).
+    // Splits keep every feature while each APK carries only the libraries of
+    // the devices that install it. Emulator tests automatically get x86_64.
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
+            universalApk false
+        }
+    }
+
     signingConfigs {
         signedRelease {
             storeFile file(System.getenv("SIGNING_KEYSTORE") ?: "dummyKeystore")
@@ -329,8 +342,8 @@ android {
             if (!project.hasProperty('packageName')) {
                 applicationIdSuffix '.standalone'
             }
-            versionCode (project.findProperty('standaloneVersionCode') ?: 1) as int
-            versionName project.findProperty('standaloneVersionName') ?: '1.0'
+            versionCode = (project.findProperty('standaloneVersionCode') ?: 1).toString().toInteger()
+            versionName = project.findProperty('standaloneVersionName') ?: '1.0'
             manifestPlaceholders.standaloneOrientation =
                     project.findProperty('standaloneOrientation') ?: 'portrait'
 
@@ -358,7 +371,8 @@ android {
                         flavorName = variant.flavorName
                 }
                 def buildType = variant.buildType.name
-                outputFileName = "catroid-${flavorName}-${buildType}.apk"
+                def abiFilter = output.filters.find { it.filterType == "ABI" }
+                outputFileName = abiFilter ? "catroid-${flavorName}-${buildType}-${abiFilter.identifier}.apk" : "catroid-${flavorName}-${buildType}.apk"
             }
         }
     }

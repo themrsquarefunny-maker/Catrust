@@ -77,8 +77,8 @@ class AddNewActorOrLookDialogTest {
             .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
         Espresso.onView(ViewMatchers.withId(R.id.dialog_new_look_gallery))
             .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
-        Espresso.onView(ViewMatchers.withId(R.id.dialog_new_look_media_library))
-            .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
+        // The media-library button was removed with the offline conversion;
+        // the remaining options below are the complete dialog content.
         Espresso.onView(ViewMatchers.withId(R.id.dialog_new_look_backpack))
             .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
         Espresso.onView(ViewMatchers.withId(R.id.dialog_new_look_from_local))
@@ -103,7 +103,7 @@ class AddNewActorOrLookDialogTest {
             .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
         Espresso.onView(ViewMatchers.withId(R.id.dialog_new_look_gallery))
             .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
-        Espresso.onView(ViewMatchers.withId(R.id.dialog_new_look_media_library))
-            .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
+        // The media-library button was removed with the offline conversion;
+        // the remaining options below are the complete dialog content.
     }
 }

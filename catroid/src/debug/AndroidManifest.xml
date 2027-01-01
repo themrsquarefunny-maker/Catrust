@@ -87,14 +87,12 @@
         android:supportsRtl="true"
         android:requestLegacyExternalStorage="false"
         tools:ignore="UnusedAttribute"
-        tools:replace="android:label,android:allowBackup,android:name"
-        android:usesCleartextTraffic="true">
+        tools:replace="android:label,android:allowBackup,android:name,android:usesCleartextTraffic"
+        android:usesCleartextTraffic="false">
 
     <activity
         android:name=".ui.ConnectBluetoothDeviceTestActivity" />
 
-    <activity
-        android:name=".ui.ProjectUploadTestActivity" />
 <!--
         <activity
             android:name=".ui.SettingsActivity"

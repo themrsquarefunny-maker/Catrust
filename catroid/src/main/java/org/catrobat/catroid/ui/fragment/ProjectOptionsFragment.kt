@@ -56,7 +56,6 @@ import org.catrobat.catroid.io.asynctask.ProjectExporter
 import org.catrobat.catroid.io.asynctask.saveProjectSerial
 import org.catrobat.catroid.merge.NewProjectNameTextWatcher
 import org.catrobat.catroid.ui.BottomBar.hideBottomBar
-import org.catrobat.catroid.ui.PROJECT_DIR
 import org.catrobat.catroid.ui.ProjectRenameHelper
 import org.catrobat.catroid.ui.ApkBuilderActivity
 import org.catrobat.catroid.ui.runtimepermissions.RequiresPermissionTask
@@ -161,11 +160,10 @@ class ProjectOptionsFragment : Fragment() {
     }
 
     private fun setupBuildApk() {
-        binding.projectOptionsUpload.setOnClickListener {
+        binding.projectOptionsBuildApk.setOnClickListener {
             saveProject()
             project?.let {
                 val intent = Intent(requireContext(), ApkBuilderActivity::class.java)
-                intent.putExtra(PROJECT_DIR, it.directory.absolutePath)
                 startActivity(intent)
             }
         }

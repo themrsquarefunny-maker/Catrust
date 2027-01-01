@@ -717,7 +717,7 @@
     <string formatted="false" name="add_look_draw_new_image">Draw</string>
     <string formatted="false" name="add_look_choose_image">Gallery</string>
     <string formatted="false" name="add_look_media_library">Looks</string>
-    <string formatted="false" name="add_look_from_local_project">Local projects</string>
+    <string formatted="false" name="add_look_from_local_project">Import from a local project</string>
     <string name="add_look_empty_object">Empty object</string>
     <string name="add_look_actors_and_object">Local actors and objects</string>
     <!--  -->
@@ -2467,8 +2467,8 @@ needs read and write access to it. You can always change permissions through you
     <string name="apk_builder_build">Prepare offline APK build package</string>
     <string name="apk_builder_export_package">Export lightweight project package</string>
     <string name="apk_builder_progress_preparing">Preparing project resources…</string>
-    <string name="apk_builder_progress_compiling">Compiling APK locally…</string>
-    <string name="apk_builder_progress_done">Build finished</string>
+    <string name="apk_builder_progress_compiling">Creating the offline build package…</string>
+    <string name="apk_builder_progress_done">Package created</string>
     <string name="apk_builder_result_path">Saved to: %1$s</string>
     <string name="apk_builder_error_invalid_name">Invalid application name</string>
     <string name="apk_builder_error_invalid_package">Invalid application ID (use letters, digits and dots)</string>
@@ -2477,6 +2477,35 @@ needs read and write access to it. You can always change permissions through you
     <string name="apk_builder_build_command">Offline build command: %1$s</string>
     <string name="apk_builder_packaging">Packaging only referenced project resources…</string>
     <string name="apk_builder_local_limit">Local build tools are present in the app sandbox, but Android does not allow this process to run a full Gradle/AAPT build or sign a standalone runtime APK. The lightweight project package was saved with the exact offline build command in standalone-build.json and README-OFFLINE-BUILD.txt.</string>
+    <string name="apk_builder_project_section">Project to export</string>
+    <string name="apk_builder_project_info">Project: %1$s\nScenes: %2$d\nObjects (including groups): %3$d\nScripts: %4$d\nLooks: %5$d\nSounds: %6$d</string>
+    <string name="apk_builder_project_size">Approximate size of the included project resources: %1$s</string>
+    <string name="apk_builder_project_missing_files">Warning: %1$d referenced file(s) are missing on this device. The export will fail until they are restored.</string>
+    <string name="apk_builder_contents_title">Package contents</string>
+    <string name="apk_builder_contents_body">• project.zip: code.xml and only the images/sounds actually referenced by your objects.\n• icon.png (optional): the launcher icon you chose, or the project screenshot.\n• standalone-build.json: app name, package, version, orientation and detected permissions.\n• README-OFFLINE-BUILD.txt: the exact offline Gradle command to build the installable APK on a computer.\nNot included: editor/community screens, caches, undo data or temporary files.</string>
+    <string name="apk_builder_permissions_title">Permissions your blocks may require</string>
+    <string name="apk_builder_permissions_none">No additional permissions detected from your blocks.</string>
+    <string name="apk_builder_permissions_item">%1$s — %2$s</string>
+    <string name="apk_builder_perm_camera">Used by camera, photo, face/pose/text detection blocks.</string>
+    <string name="apk_builder_perm_record_audio">Used by microphone/recording blocks.</string>
+    <string name="apk_builder_perm_location">Used by GPS/location blocks.</string>
+    <string name="apk_builder_perm_bluetooth">Used by Bluetooth robot/extension blocks.</string>
+    <string name="apk_builder_perm_wifi">Used by Wi-Fi/Cast related blocks.</string>
+    <string name="apk_builder_perm_vibrate">Used by vibration blocks.</string>
+    <string name="apk_builder_perm_nfc">Used by NFC blocks.</string>
+    <string name="apk_builder_perm_storage_read">Used by blocks that read device storage.</string>
+    <string name="apk_builder_perm_storage_write">Used by blocks that write device storage.</string>
+    <string name="apk_builder_perm_generic">Required by one or more blocks of this project.</string>
+    <string name="apk_builder_destination_section">Destination folder</string>
+    <string name="apk_builder_destination_choose">Choose destination folder</string>
+    <string name="apk_builder_destination_current">Destination: %1$s</string>
+    <string name="apk_builder_destination_default">App internal folder (CatrustExports): %1$s</string>
+    <string name="apk_builder_destination_selected">Chosen folder: %1$s</string>
+    <string name="apk_builder_destination_saved">Saved to the chosen folder as: %1$s</string>
+    <string name="apk_builder_destination_error">The chosen folder could not be used for writing.</string>
+    <string name="apk_builder_result_size">Size of the saved package: %1$s</string>
+    <string name="apk_builder_error_generic">Error while creating the package: %1$s</string>
+    <string name="apk_builder_error_invalid_version">Invalid version (name and a code greater than 0 are required)</string>
     <string-array name="apk_builder_orientations">
         <item>portrait</item>
         <item>landscape</item>

@@ -467,6 +467,10 @@ public class Sprite implements Nameable, Serializable {
 			convertedSprite = new Sprite(name);
 		} else if (convertToGroupItemSprite) {
 			convertedSprite = new GroupItemSprite(name);
+			// A sprite that just entered a group is shown with its group;
+			// visibility inside the list is owned by GroupHierarchy.flattenVisible,
+			// so the transient collapsed flag must never hide it.
+			((GroupItemSprite) convertedSprite).setCollapsed(false);
 		} else {
 			Log.d(TAG, "Nothing to convert: if this is not what you wanted have a look at the convert flags.");
 			return this;
@@ -474,19 +478,20 @@ public class Sprite implements Nameable, Serializable {
 
 		convertedSprite.look = new Look(convertedSprite);
 		convertedSprite.look.setLookData(look.getLookData());
+		look.copyTo(convertedSprite.look);
 
 		convertedSprite.penConfiguration = penConfiguration;
 		convertedSprite.plot = plot;
 		convertedSprite.runningStitch = runningStitch;
 
-		convertedSprite.lookList = lookList;
-		convertedSprite.soundList = soundList;
-		convertedSprite.nfcTagList = nfcTagList;
-		convertedSprite.scriptList = scriptList;
+		convertedSprite.lookList = new java.util.ArrayList<>(lookList);
+		convertedSprite.soundList = new java.util.ArrayList<>(soundList);
+		convertedSprite.nfcTagList = new java.util.ArrayList<>(nfcTagList);
+		convertedSprite.scriptList = new java.util.ArrayList<>(scriptList);
 
-		convertedSprite.userVariables = userVariables;
-		convertedSprite.userLists = userLists;
-		convertedSprite.userDefinedBrickList = userDefinedBrickList;
+		convertedSprite.userVariables = new java.util.ArrayList<>(userVariables);
+		convertedSprite.userLists = new java.util.ArrayList<>(userLists);
+		convertedSprite.userDefinedBrickList = new java.util.ArrayList<>(userDefinedBrickList);
 		convertedSprite.parentGroupId = parentGroupId;
 		convertedSprite.hiddenByGroup = hiddenByGroup;
 

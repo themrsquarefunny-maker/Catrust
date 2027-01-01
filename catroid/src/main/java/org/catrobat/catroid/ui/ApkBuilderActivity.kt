@@ -22,9 +22,11 @@
  */
 package org.catrobat.catroid.ui
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.OpenableColumns
@@ -37,13 +39,17 @@ import android.widget.ProgressBar
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.documentfile.provider.DocumentFile
 import org.catrobat.catroid.ProjectManager
 import org.catrobat.catroid.R
 import org.catrobat.catroid.common.Constants
 import org.catrobat.catroid.content.Project
+import org.catrobat.catroid.content.bricks.Brick
 import org.catrobat.catroid.io.StorageOperations
 import org.catrobat.catroid.io.XstreamSerializer
 import org.catrobat.catroid.io.asynctask.saveProjectSerialWithResult
+import org.catrobat.catroid.ui.runtimepermissions.BrickResourcesToRuntimePermissions
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
@@ -95,8 +101,13 @@ class ApkBuilderActivity : BaseActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var statusText: TextView
     private lateinit var resultText: TextView
+    private lateinit var projectSummaryText: TextView
+    private lateinit var permissionsText: TextView
+    private lateinit var destinationText: TextView
+    private lateinit var chooseDestinationButton: Button
 
     private var selectedIconUri: Uri? = null
+    private var destinationTreeUri: Uri? = null
     private val executor = Executors.newSingleThreadExecutor()
 
     private val iconPicker = registerForActivityResult(
@@ -104,6 +115,26 @@ class ApkBuilderActivity : BaseActivity() {
     ) { uri: Uri? ->
         selectedIconUri = uri
         iconNameText.text = uri?.let { queryDisplayName(it) } ?: ""
+    }
+
+    private val destinationPicker = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                destinationTreeUri = uri
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                    .putString(KEY_DESTINATION_URI, uri.toString()).apply()
+            } catch (exception: SecurityException) {
+                Log.e(TAG, "Destination folder permission could not be persisted", exception)
+                statusText.text = getString(R.string.apk_builder_destination_error)
+            }
+            updateDestinationText()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -122,6 +153,16 @@ class ApkBuilderActivity : BaseActivity() {
         progressBar = findViewById(R.id.apk_builder_progress)
         statusText = findViewById(R.id.apk_builder_status)
         resultText = findViewById(R.id.apk_builder_result)
+        projectSummaryText = findViewById(R.id.apk_builder_project_summary)
+        permissionsText = findViewById(R.id.apk_builder_permissions)
+        destinationText = findViewById(R.id.apk_builder_destination)
+        chooseDestinationButton = findViewById(R.id.apk_builder_choose_destination)
+
+        val savedDestination = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getString(KEY_DESTINATION_URI, null)
+        if (!savedDestination.isNullOrBlank()) {
+            destinationTreeUri = Uri.parse(savedDestination)
+        }
 
         val project = ProjectManager.getInstance().currentProject
         if (project == null) {
@@ -142,7 +183,14 @@ class ApkBuilderActivity : BaseActivity() {
         chooseIconButton.setOnClickListener {
             iconPicker.launch(arrayOf("image/*"))
         }
+        chooseDestinationButton.setOnClickListener {
+            destinationPicker.launch(null)
+        }
         buildButton.setOnClickListener { startBuild(project) }
+
+        populateProjectSummary(project)
+        populatePermissions(project)
+        updateDestinationText()
     }
 
     override fun onDestroy() {
@@ -164,15 +212,23 @@ class ApkBuilderActivity : BaseActivity() {
                 }
                 updateStatus(getString(R.string.apk_builder_packaging))
                 created = createPackage(project, config)
+                val destinationDescription = copyPackageToDestination(created.file)
                 val message = if (created.localToolchainFound) {
                     getString(R.string.apk_builder_local_limit)
                 } else {
                     getString(R.string.apk_builder_error_no_toolchain)
                 }
                 val result = buildString {
-                    append(getString(R.string.apk_builder_result_path, created.file.absolutePath))
+                    append(destinationDescription)
                     append("\n\n")
                     append(getString(R.string.apk_builder_saved, created.file.name))
+                    append("\n\n")
+                    append(
+                        getString(
+                            R.string.apk_builder_result_size,
+                            formatSize(created.file.length())
+                        )
+                    )
                     append("\n\n")
                     append(message)
                     append("\n\n")
@@ -189,12 +245,148 @@ class ApkBuilderActivity : BaseActivity() {
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
                         setBusy(false, "")
-                        resultText.text = exception.message
-                            ?: getString(R.string.apk_builder_progress_preparing)
+                        resultText.text = getString(
+                            R.string.apk_builder_error_generic,
+                            exception.message ?: exception.javaClass.simpleName
+                        )
                     }
                 }
             }
         }
+    }
+
+    private fun populateProjectSummary(project: Project) {
+        var spriteCount = 0
+        var scriptCount = 0
+        var lookCount = 0
+        var soundCount = 0
+        var referencedBytes = 0L
+        var missingFiles = 0
+        val seenPaths = mutableSetOf<String>()
+        for (scene in project.sceneList) {
+            for (sprite in scene.spriteList) {
+                spriteCount++
+                scriptCount += sprite.scriptList.size
+                lookCount += sprite.lookList.size
+                soundCount += sprite.soundList.size
+                for (file in sprite.lookList.map { it.file } + sprite.soundList.map { it.file }) {
+                    val path = file.absolutePath
+                    if (!seenPaths.add(path)) {
+                        continue
+                    }
+                    if (file.isFile) {
+                        referencedBytes += file.length()
+                    } else {
+                        missingFiles++
+                    }
+                }
+            }
+        }
+        val codeFile = File(project.directory, Constants.CODE_XML_FILE_NAME)
+        if (codeFile.isFile) {
+            referencedBytes += codeFile.length()
+        }
+        val summary = StringBuilder()
+        summary.append(
+            getString(
+                R.string.apk_builder_project_info,
+                project.name,
+                project.sceneList.size,
+                spriteCount,
+                scriptCount,
+                lookCount,
+                soundCount
+            )
+        )
+        summary.append("\n")
+            .append(getString(R.string.apk_builder_project_size, formatSize(referencedBytes)))
+        if (missingFiles > 0) {
+            summary.append("\n")
+                .append(getString(R.string.apk_builder_project_missing_files, missingFiles))
+        }
+        projectSummaryText.text = summary.toString()
+    }
+
+    private fun detectPermissions(project: Project): List<String> {
+        val resources = Brick.ResourcesSet()
+        for (scene in project.sceneList) {
+            for (sprite in scene.spriteList) {
+                for (script in sprite.scriptList) {
+                    for (brick in script.brickList) {
+                        brick.addRequiredResources(resources)
+                    }
+                }
+            }
+        }
+        return BrickResourcesToRuntimePermissions.translate(resources, Build.VERSION.SDK_INT)
+            .sorted()
+    }
+
+    private fun permissionReason(permission: String): String = getString(
+        when (permission) {
+            android.Manifest.permission.CAMERA -> R.string.apk_builder_perm_camera
+            android.Manifest.permission.RECORD_AUDIO -> R.string.apk_builder_perm_record_audio
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION -> R.string.apk_builder_perm_location
+            android.Manifest.permission.BLUETOOTH,
+            android.Manifest.permission.BLUETOOTH_ADMIN,
+            android.Manifest.permission.BLUETOOTH_ADVERTISE,
+            android.Manifest.permission.BLUETOOTH_CONNECT,
+            android.Manifest.permission.BLUETOOTH_SCAN -> R.string.apk_builder_perm_bluetooth
+            android.Manifest.permission.ACCESS_WIFI_STATE,
+            android.Manifest.permission.CHANGE_WIFI_STATE,
+            android.Manifest.permission.CHANGE_WIFI_MULTICAST_STATE -> R.string.apk_builder_perm_wifi
+            android.Manifest.permission.VIBRATE -> R.string.apk_builder_perm_vibrate
+            android.Manifest.permission.NFC -> R.string.apk_builder_perm_nfc
+            android.Manifest.permission.READ_EXTERNAL_STORAGE -> R.string.apk_builder_perm_storage_read
+            android.Manifest.permission.WRITE_EXTERNAL_STORAGE -> R.string.apk_builder_perm_storage_write
+            else -> R.string.apk_builder_perm_generic
+        }
+    )
+
+    private fun populatePermissions(project: Project) {
+        val permissions = detectPermissions(project)
+        permissionsText.text = if (permissions.isEmpty()) {
+            getString(R.string.apk_builder_permissions_none)
+        } else {
+            permissions.joinToString("\n") { permission ->
+                getString(
+                    R.string.apk_builder_permissions_item,
+                    permission,
+                    permissionReason(permission)
+                )
+            }
+        }
+    }
+
+    private fun defaultOutputDir(): File = File(
+        getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir,
+        "CatrustExports"
+    )
+
+    private fun updateDestinationText() {
+        val treeUri = destinationTreeUri
+        destinationText.text = if (treeUri == null) {
+            getString(R.string.apk_builder_destination_default, defaultOutputDir().absolutePath)
+        } else {
+            val folderName = DocumentFile.fromTreeUri(this, treeUri)?.name
+                ?: treeUri.lastPathSegment ?: treeUri.toString()
+            getString(R.string.apk_builder_destination_selected, folderName)
+        }
+    }
+
+    private fun formatSize(bytes: Long): String {
+        if (bytes < 1024) {
+            return "$bytes B"
+        }
+        val units = arrayOf("KiB", "MiB", "GiB")
+        var value = bytes.toDouble()
+        var unitIndex = -1
+        while (value >= 1024 && unitIndex < units.lastIndex) {
+            value /= 1024.0
+            unitIndex++
+        }
+        return String.format(java.util.Locale.getDefault(), "%.1f %s", value, units[unitIndex])
     }
 
     private fun readConfig(): BuildConfig? {
@@ -211,11 +403,12 @@ class ApkBuilderActivity : BaseActivity() {
         val versionName = versionNameInput.text.toString().trim()
         val versionCode = versionCodeInput.text.toString().trim().toIntOrNull()
         if (versionName.isBlank() || versionCode == null || versionCode <= 0) {
-            versionNameInput.error = getString(R.string.apk_builder_error_invalid_name)
-            versionCodeInput.error = getString(R.string.apk_builder_error_invalid_name)
+            versionNameInput.error = getString(R.string.apk_builder_error_invalid_version)
+            versionCodeInput.error = getString(R.string.apk_builder_error_invalid_version)
             return null
         }
-        val orientation = orientationSpinner.selectedItem?.toString() ?: "portrait"
+        val orientationValues = arrayOf("portrait", "landscape", "sensor")
+        val orientation = orientationValues.getOrNull(orientationSpinner.selectedItemPosition) ?: "portrait"
         return BuildConfig(appName, packageName, versionName, versionCode, orientation)
     }
 
@@ -242,13 +435,13 @@ class ApkBuilderActivity : BaseActivity() {
                 for (scene in project.sceneList) {
                     for (sprite in scene.spriteList) {
                         for (look in sprite.lookList) {
-                            val file = File(File(scene.directory, Constants.IMAGE_DIRECTORY_NAME), look.fileName)
+                            val file = look.file
                             if (addProjectFile(zip, projectDir, file, seen)) {
                                 included++
                             }
                         }
                         for (sound in sprite.soundList) {
-                            val file = File(File(scene.directory, Constants.SOUND_DIRECTORY_NAME), sound.fileName)
+                            val file = sound.file
                             if (addProjectFile(zip, projectDir, file, seen)) {
                                 included++
                             }
@@ -270,10 +463,7 @@ class ApkBuilderActivity : BaseActivity() {
                 }
             }
 
-            val outputDir = File(
-                getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir,
-                "CatrustExports"
-            ).apply { mkdirs() }
+            val outputDir = defaultOutputDir().apply { mkdirs() }
             val outputFile = File(
                 outputDir,
                 "${sanitizeFileName(config.packageName)}-${sanitizeFileName(config.versionName)}.zip"
@@ -294,6 +484,11 @@ class ApkBuilderActivity : BaseActivity() {
                 .put("includedProjectFiles", included)
                 .put("containsEditorUiAssets", false)
                 .put("containsTemporaryFiles", false)
+                .put("detectedPermissions", JSONArray(detectPermissions(project)))
+                .put(
+                    "destination",
+                    destinationTreeUri?.toString() ?: defaultOutputDir().absolutePath
+                )
                 .put("buildCommand", command)
                 .put("localToolchainFoundInAppSandbox", toolchainFound)
 
@@ -418,27 +613,28 @@ class ApkBuilderActivity : BaseActivity() {
     private fun readme(config: BuildConfig, command: String): String {
         val suffix = config.packageName.substringAfterLast('.')
         return """
-            Catrust offline standalone APK build package
+            Paquete de compilación APK independiente sin conexión (Catrust)
 
-            App name: ${config.appName}
-            Package: ${config.packageName}
-            Version: ${config.versionName} (${config.versionCode})
-            Orientation: ${config.orientation}
+            Nombre de la app: ${config.appName}
+            Paquete: ${config.packageName}
+            Versión: ${config.versionName} (${config.versionCode})
+            Orientación: ${config.orientation}
 
-            Contents:
-            - project.zip: lightweight project with code.xml and only referenced images/sounds.
-            - icon.png (optional): user-selected launcher icon.
-            - standalone-build.json: machine-readable build metadata.
+            Contenido:
+            - project.zip: proyecto ligero con code.xml y solo las imágenes/sonidos referenciados.
+            - icon.png (opcional): icono de inicio elegido por el usuario.
+            - standalone-build.json: metadatos de compilación legibles por máquina.
 
-            To build the installable standalone APK locally (no network or GitHub Actions):
-            1. Copy project.zip from this package to .apps/$suffix.zip in a Catrust/Catroid checkout.
-            2. Run:
+            Para compilar el APK independiente instalable en local (sin red ni GitHub Actions):
+            1. Copia project.zip de este paquete a .apps/$suffix.zip en una copia de Catrust/Catroid.
+            2. Ejecuta:
                $command
-            3. The debug APK is written below catroid/build/outputs/apk/standalone/debug/.
+            3. El APK de depuración se genera en catroid/build/outputs/apk/standalone/debug/.
 
-            Android prevents an ordinary app process from reliably running Gradle/AAPT/D8 and
-            signing a full standalone runtime APK inside the app sandbox on stock devices.
-            That platform limitation is reported in the app instead of simulating a build.
+            Android impide que un proceso de aplicación normal ejecute de forma fiable
+            Gradle/AAPT/D8 y firme un APK runtime completo dentro del sandbox de la app
+            en dispositivos estándar. Esa limitación se informa en la app en lugar de
+            simular una compilación.
         """.trimIndent()
     }
 
@@ -484,9 +680,32 @@ class ApkBuilderActivity : BaseActivity() {
         return uri.lastPathSegment ?: uri.toString()
     }
 
+    /**
+     * Copies the staged package to the user-chosen destination folder (SAF).
+     * Without a chosen folder the package stays in the app-internal
+     * CatrustExports directory created by createPackage(). Returns a real,
+     * user-visible description of where the file was written.
+     */
+    private fun copyPackageToDestination(staged: File): String {
+        val treeUri = destinationTreeUri
+            ?: return getString(R.string.apk_builder_result_path, staged.absolutePath)
+        val tree = DocumentFile.fromTreeUri(this, treeUri)
+            ?: throw IOException(getString(R.string.apk_builder_destination_error))
+        tree.findFile(staged.name)?.delete()
+        val target = tree.createFile("application/zip", staged.name)
+            ?: throw IOException(getString(R.string.apk_builder_destination_error))
+        val output = contentResolver.openOutputStream(target.uri)
+            ?: throw IOException(getString(R.string.apk_builder_destination_error))
+        staged.inputStream().use { input ->
+            output.use { out -> input.copyTo(out) }
+        }
+        return getString(R.string.apk_builder_destination_saved, target.name ?: staged.name)
+    }
+
     private fun setBusy(busy: Boolean, message: String) {
         buildButton.isEnabled = !busy
         chooseIconButton.isEnabled = !busy
+        chooseDestinationButton.isEnabled = !busy
         progressBar.visibility = if (busy) View.VISIBLE else View.GONE
         statusText.text = message
     }
@@ -508,5 +727,7 @@ class ApkBuilderActivity : BaseActivity() {
         )
         private const val ICON_ENTRY_NAME = "icon.png"
         private const val MAX_ICON_SIZE = 512
+        private const val PREFS_NAME = "apk_builder"
+        private const val KEY_DESTINATION_URI = "destination_tree_uri"
     }
 }

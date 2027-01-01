@@ -49,7 +49,6 @@ android:paddingBottom="@dimen/dialog_content_area_padding_top">
                 android:text="@string/add_look_draw_new_image"
                 android:textSize="?attr/medium"
                 app:drawableTopCompat="@drawable/ic_draw_image" />
-
         </TableRow>
 
         <TableRow
@@ -78,12 +77,26 @@ android:paddingBottom="@dimen/dialog_content_area_padding_top">
             android:layout_height="match_parent">
 
              <TextView
+                 android:id="@+id/dialog_new_look_empty_object"
+                 android:background="@drawable/new_object_dialog_selector"
+                 android:gravity="center"
+                 android:text="@string/add_look_empty_object"
+                 android:textSize="?attr/medium"
+                 app:drawableTopCompat="@drawable/ic_plus"
+                 app:drawableTint="@color/solid_white" />
+
+             <TextView
                  android:id="@+id/dialog_new_look_backpack"
                  android:background="@drawable/new_object_dialog_selector"
                  android:gravity="center"
                  android:text="@string/backpack"
                  android:textSize="?attr/medium"
                  app:drawableTopCompat="@drawable/ic_content_paste" />
+        </TableRow>
+
+        <TableRow
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
 
             <TextView
                 android:id="@+id/dialog_new_look_from_actors_and_objects"
@@ -92,20 +105,6 @@ android:paddingBottom="@dimen/dialog_content_area_padding_top">
                 android:text="@string/add_look_actors_and_object"
                 android:textSize="?attr/medium"
                 app:drawableTopCompat="@drawable/ic_library_add" />
-        </TableRow>
-
-        <TableRow
-            android:layout_width="match_parent"
-            android:layout_height="match_parent">
-
-             <TextView
-                 android:id="@+id/dialog_new_look_empty_object"
-                 android:background="@drawable/new_object_dialog_selector"
-                 android:gravity="center"
-                 android:text="@string/add_look_empty_object"
-                 android:textSize="?attr/medium"
-                 app:drawableTopCompat="@drawable/ic_plus"
-                 app:drawableTint="@color/solid_white" />
 
             <TextView
                 android:id="@+id/dialog_new_look_from_local"

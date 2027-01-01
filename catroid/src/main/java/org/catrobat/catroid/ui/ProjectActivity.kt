@@ -163,6 +163,13 @@ class ProjectActivity : BaseCastActivity() {
         menuInflater.inflate(R.menu.menu_project_activity, menu)
         menu.findItem(R.id.from_local).isVisible = false
         menu.findItem(R.id.edit).isVisible = false
+        // Group actions belong to the selected sprite's popup menu, not to
+        // the activity toolbar; showing them there made dead menu entries.
+        listOf(
+            R.id.group_add_subgroup, R.id.group_add_object, R.id.group_edit_scripts,
+            R.id.group_run_scripts, R.id.group_stop_scripts, R.id.group_toggle_visibility,
+            R.id.group_toggle_scoped_broadcasts
+        ).forEach { menu.findItem(it).isVisible = false }
         if (!ShortcutHelper.isShortcutSupported(this)) {
             menu.findItem(R.id.pin_to_home_screen)?.isVisible = false
         }

@@ -138,6 +138,9 @@ public class GroupSprite extends Sprite {
 
 	/** Starts this group's scripts and all descendant scripts (EventId.START). */
 	public void startSubtreeScripts(Scene scene) {
+		// Stop first: initializeEventThreads recreates threads, but previously
+		// scheduled sequences must be removed or scripts would run twice.
+		stopSubtreeScripts(scene);
 		startSubtreeScripts(scene, new ArrayList<>());
 	}
 
