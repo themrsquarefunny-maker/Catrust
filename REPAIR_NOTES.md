@@ -99,19 +99,51 @@ handled by `removeGroupKeepChildren` and `checkForInvisibleSprites`.
   broadcasts → new `ic_broadcast_message`, new scene → new `ic_scene`,
   show details → `ic_info`.
 
+## Follow-up after on-device feedback (same day)
+
+The user tested an earlier build on a real phone and reported: newly created
+objects did not appear in the list until leaving/re-entering the screen,
+objects seemed to disappear when put into groups, and the new-object dialog had
+two confusingly similar local-import options. Root causes found and fixed:
+
+1. **New objects invisible until re-entering the screen.** The adapter shows a
+   flattened *copy* of the scene list, but `notifyDataSetChanged()` only
+   notified the adapter, so sprites added to the scene afterwards never
+   appeared. `SpriteListFragment` now overrides `notifyDataSetChanged()` to
+   rebuild the flattened tree (`refreshTree()`).
+2. **Drop-on-header semantics.** Dropping an object onto a group header now
+   enters that group regardless of drag direction (previously, dragging from
+   below exited to the parent level). A collapsed target group is expanded on
+   drop so the object stays visible.
+3. **Dialog organisation.** `dialog_new_actor` rows are now grouped by intent
+   (create: draw/gallery/camera/empty object; reuse: backpack/local actors and
+   objects/import from a local project), and the last option was relabelled
+   "Import from a local project" / "Importar desde un proyecto local" to
+   distinguish it from "Local actors and objects" (both features preserved —
+   they open different libraries).
+4. **Save/reload suspicion ruled out with evidence:** an emulator test saves a
+   project with a group + child to `code.xml`, reloads it, and verifies types,
+   `groupId`, `parentGroupId` and expanded state survive.
+
+Automated coverage grew to 28 tests: 16 `GroupHierarchyTest` + 4
+`GroupDragAdapterTest` (JVM/Robolectric), 2 instrumented tests including the
+save/reload roundtrip, and 6 Espresso UI tests (`GroupUiTest`) including a
+realistic end-to-end flow: create group via toolbar, create object via the +
+dialog, drag it into the group, open the background editor, return, and
+recreate the activity — asserting at each step that the object stays visible
+inside its group. The Espresso drag uses a long-press slow swipe on a real
+emulator; multi-row finger drags on a physical phone are still worth a manual
+retest with the new build.
+
 ## Pending / not yet runtime-verified (honest list)
 
-- Manual on-device interaction tests still need a human with a phone/emulator:
-  tapping through group creation, dragging with fingers, import-into-group UI,
-  save/reopen by hand, run/stop buttons, and installing/running an APK produced
-  from the exported package. What IS automated now (`.github/workflows/tests.yml`,
-  every PR): 16 JVM tests for `GroupHierarchy` (`GroupHierarchyTest`), 4
-  Robolectric tests for the drag adapter (`GroupDragAdapterTest`, regression for
-  the `-1` position crash), and 1 instrumented test executed on a real Android
-  emulator API 34 (`GroupInstrumentedTest`). Failures appear as PR annotations
-  with the assertion messages. Two legacy instrumented tests that referenced UI
-  deleted in the offline conversion were repaired/removed so the emulator job
-  compiles (`AddNewActorOrLookDialogTest`, `ReplaceApiKeyDialogTest`).
+- Manual finger-drag interaction on a physical phone still deserves a retest
+  with the current build (multi-row drags, import-into-group UI, installing an
+  APK produced from the exported package). Automated coverage (`.github/workflows/tests.yml`,
+  every PR) is described in the follow-up section above; failures appear as PR
+  annotations with the assertion messages. Two legacy instrumented tests that
+  referenced UI deleted in the offline conversion were repaired/removed so the
+  emulator job compiles (`AddNewActorOrLookDialogTest`, `ReplaceApiKeyDialogTest`).
 - Dragging a group *header* moves the header row visually; its subtree is
   reparented/reordered on drop and the tree is rebuilt, so the final state is
   correct, but the intermediate drag looks like a single-row move.
