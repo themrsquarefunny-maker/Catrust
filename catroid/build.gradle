@@ -329,8 +329,8 @@ android {
             if (!project.hasProperty('packageName')) {
                 applicationIdSuffix '.standalone'
             }
-            versionCode (project.findProperty('standaloneVersionCode') ?: 1) as int
-            versionName project.findProperty('standaloneVersionName') ?: '1.0'
+            versionCode = (project.findProperty('standaloneVersionCode') ?: 1).toString().toInteger()
+            versionName = project.findProperty('standaloneVersionName') ?: '1.0'
             manifestPlaceholders.standaloneOrientation =
                     project.findProperty('standaloneOrientation') ?: 'portrait'
 
