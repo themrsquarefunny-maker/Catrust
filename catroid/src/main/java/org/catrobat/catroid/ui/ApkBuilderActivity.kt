@@ -242,13 +242,13 @@ class ApkBuilderActivity : BaseActivity() {
                 for (scene in project.sceneList) {
                     for (sprite in scene.spriteList) {
                         for (look in sprite.lookList) {
-                            val file = File(File(scene.directory, Constants.IMAGE_DIRECTORY_NAME), look.fileName)
+                            val file = look.file
                             if (addProjectFile(zip, projectDir, file, seen)) {
                                 included++
                             }
                         }
                         for (sound in sprite.soundList) {
-                            val file = File(File(scene.directory, Constants.SOUND_DIRECTORY_NAME), sound.fileName)
+                            val file = sound.file
                             if (addProjectFile(zip, projectDir, file, seen)) {
                                 included++
                             }
