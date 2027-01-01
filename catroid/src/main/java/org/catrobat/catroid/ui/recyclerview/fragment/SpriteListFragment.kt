@@ -76,6 +76,7 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
 
     private var currentSprite: Sprite? = null
     private lateinit var currentScene: Scene
+    private var adapterReady = false
 
     internal inner class MultiViewTouchHelperCallback(adapterInterface: TouchHelperAdapterInterface?) :
         TouchHelperCallback(adapterInterface) {
@@ -171,6 +172,22 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
         }
         emptyView.setText(R.string.fragment_sprite_text_description)
         onAdapterReady()
+        adapterReady = true
+    }
+
+    /**
+     * The adapter displays a flattened copy of the scene list (groups expanded
+     * depth-first), not the scene list itself. Notifying the adapter alone
+     * therefore never shows sprites that were just added to the scene (new
+     * object dialog, backpack, imports): they only appeared after leaving and
+     * re-entering this screen. Rebuild the flattened tree instead.
+     */
+    override fun notifyDataSetChanged() {
+        if (adapterReady) {
+            refreshTree()
+        } else {
+            super.notifyDataSetChanged()
+        }
     }
 
     private fun refreshTree() {

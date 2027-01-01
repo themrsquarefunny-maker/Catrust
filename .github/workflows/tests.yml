@@ -137,7 +137,7 @@ jobs:
           arch: x86_64
           profile: Nexus 6
           script: |
-            bash -c 'set -o pipefail; ./gradlew :catroid:connectedCatroidDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.catrobat.catroid.test.content.group.GroupInstrumentedTest 2>&1 | tee connected.log'
+            bash -c 'set -o pipefail; ./gradlew :catroid:connectedCatroidDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.catrobat.catroid.test.content.group.GroupInstrumentedTest,org.catrobat.catroid.uiespresso.ui.fragment.GroupUiTest 2>&1 | tee connected.log'
 
       - name: Report emulator failure details
         if: failure()

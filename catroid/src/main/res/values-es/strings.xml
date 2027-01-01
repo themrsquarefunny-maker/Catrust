@@ -592,7 +592,7 @@
     <string formatted="false" name="add_look_draw_new_image">Dibujar</string>
     <string formatted="false" name="add_look_choose_image">Galería</string>
     <string formatted="false" name="add_look_media_library">Apariencias</string>
-    <string formatted="false" name="add_look_from_local_project">Proyectos locales</string>
+    <string formatted="false" name="add_look_from_local_project">Importar desde un proyecto local</string>
     <string name="add_look_empty_object">Objeto vacío</string>
     <string name="add_look_actors_and_object">Actores y objetos locales</string>
     <!--  -->

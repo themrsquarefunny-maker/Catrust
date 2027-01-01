@@ -1,0 +1,227 @@
+/*
+ * Catroid: An on-device visual programming system for Android devices
+ * Copyright (C) 2010-2026 The Catrobat Team
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package org.catrobat.catroid.uiespresso.ui.fragment
+
+import android.view.View
+import androidx.recyclerview.widget.RecyclerView
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.ViewAction
+import androidx.test.espresso.action.CoordinatesProvider
+import androidx.test.espresso.action.GeneralLocation
+import androidx.test.espresso.action.GeneralSwipeAction
+import androidx.test.espresso.action.Press
+import androidx.test.espresso.action.Swipe
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.contrib.RecyclerViewActions.actionOnItemAtPosition
+import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.ViewMatchers.hasSibling
+import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.test.espresso.matcher.ViewMatchers.withText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.catrobat.catroid.ProjectManager
+import org.catrobat.catroid.R
+import org.catrobat.catroid.content.GroupHierarchy
+import org.catrobat.catroid.content.GroupItemSprite
+import org.catrobat.catroid.content.GroupSprite
+import org.catrobat.catroid.content.Project
+import org.catrobat.catroid.content.Sprite
+import org.catrobat.catroid.test.utils.TestUtils
+import org.catrobat.catroid.ui.ProjectActivity
+import org.catrobat.catroid.ui.recyclerview.util.UniqueNameProvider
+import org.catrobat.catroid.uiespresso.util.UiTestUtils
+import org.catrobat.catroid.uiespresso.util.rules.FragmentActivityTestRule
+import org.hamcrest.CoreMatchers.allOf
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.koin.java.KoinJavaComponent.inject
+
+/**
+ * UI regression tests for the reported group/object-list bugs, executed on a
+ * real Android emulator in CI:
+ *  - a newly created object must appear in the list immediately,
+ *  - dragging an object into a group must keep it visible inside the group,
+ *  - the group eye toggle must hide/show descendants without deleting them.
+ */
+@RunWith(AndroidJUnit4::class)
+class GroupUiTest {
+
+    @get:Rule
+    var baseActivityTestRule = FragmentActivityTestRule(
+        ProjectActivity::class.java, ProjectActivity.EXTRA_FRAGMENT_POSITION,
+        ProjectActivity.FRAGMENT_SPRITES
+    )
+
+    private val projectManager by inject(ProjectManager::class.java)
+    private val createdProjects = mutableListOf<String>()
+
+    @After
+    fun tearDown() {
+        createdProjects.forEach { TestUtils.deleteProjects(it) }
+    }
+
+    @Test
+    fun newEmptySprite_appearsImmediatelyInObjectList() {
+        val project = UiTestUtils.createDefaultTestProject("GroupUiNewSpriteTest")
+        createdProjects.add(project.name)
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val expectedName = UniqueNameProvider().getUniqueNameInNameables(
+            context.getString(R.string.default_sprite_name),
+            project.defaultScene.spriteList
+        )
+        baseActivityTestRule.launchActivity()
+
+        onView(withId(R.id.button_add)).perform(click())
+        onView(withId(R.id.dialog_new_look_empty_object)).perform(click())
+        onView(withText(R.string.ok)).inRoot(isDialog()).perform(click())
+
+        // Regression: the new object used to stay invisible until the user
+        // left and re-entered this screen.
+        onView(withText(expectedName)).check(matches(isDisplayed()))
+        assertTrue(
+            project.defaultScene.spriteList.any { it.name == expectedName }
+        )
+    }
+
+    @Test
+    fun dragSpriteIntoGroup_objectRemainsVisibleInsideGroup() {
+        val project = createProjectWithGroup("GroupUiDragTest")
+        baseActivityTestRule.launchActivity()
+
+        onView(withText("DragMe")).check(matches(isDisplayed()))
+        onView(withText("MyGroup")).check(matches(isDisplayed()))
+
+        // Visible list: Background(0), DragMe(1), MyGroup(2). Long-press drag
+        // DragMe down onto the group header, like a user would.
+        onView(withId(R.id.recycler_view)).perform(
+            actionOnItemAtPosition(1, dragToPosition(2))
+        )
+
+        // Regression: the object used to disappear after being put into a group.
+        onView(withText("DragMe")).check(matches(isDisplayed()))
+        val scene = projectManager.currentlyEditedScene
+        val moved = scene.spriteList.firstOrNull { it.name == "DragMe" }
+        assertNotNull("DragMe must still exist in the scene", moved)
+        val group = scene.spriteList.filterIsInstance<GroupSprite>()
+            .first { it.name == "MyGroup" }
+        assertTrue("DragMe must become a group item", moved is GroupItemSprite)
+        assertEquals(GroupHierarchy.getGroupId(group), moved!!.parentGroupId)
+        assertFalse("Group must be expanded after the drop", group.isCollapsed)
+    }
+
+    @Test
+    fun groupEyeToggle_hidesAndShowsDescendantsWithoutDeletingThem() {
+        val project = Project(
+            ApplicationProvider.getApplicationContext(), "GroupUiEyeTest"
+        )
+        createdProjects.add(project.name)
+        val group = GroupSprite("MyGroup")
+        group.setCollapsed(false)
+        project.defaultScene.addSprite(group)
+        val dragMe = Sprite("DragMe")
+        project.defaultScene.addSprite(dragMe)
+        GroupHierarchy.reparent(project.defaultScene, dragMe, group)
+        projectManager.currentProject = project
+        projectManager.currentlyEditedScene = project.defaultScene
+        baseActivityTestRule.launchActivity()
+
+        onView(withText("DragMe")).check(matches(isDisplayed()))
+
+        eyeButton().perform(click())
+        onView(withText("DragMe")).check(doesNotExist())
+        val inScene = project.defaultScene.spriteList.firstOrNull { it.name == "DragMe" }
+        assertNotNull("Hiding a group must not delete its objects", inScene)
+        assertTrue(inScene!!.isHiddenByGroup)
+
+        eyeButton().perform(click())
+        onView(withText("DragMe")).check(matches(isDisplayed()))
+        assertFalse(inScene.isHiddenByGroup)
+    }
+
+    private fun createProjectWithGroup(projectName: String): Project {
+        val project = Project(ApplicationProvider.getApplicationContext(), projectName)
+        createdProjects.add(project.name)
+        project.defaultScene.addSprite(Sprite("DragMe"))
+        val group = GroupSprite("MyGroup")
+        group.setCollapsed(false)
+        project.defaultScene.addSprite(group)
+        projectManager.currentProject = project
+        projectManager.currentlyEditedScene = project.defaultScene
+        return project
+    }
+
+    private fun eyeButton() = onView(
+        allOf(
+            withId(R.id.group_visibility_button),
+            isDescendantOfA(withId(R.id.view_holder_sprite_group)),
+            hasSibling(withText("MyGroup"))
+        )
+    )
+
+    private fun dragToPosition(targetPosition: Int): ViewAction {
+        return GeneralSwipeAction(
+            Swipe.SLOW,
+            centerCoordinatesOf(targetPosition - 1),
+            centerCoordinatesOf(targetPosition),
+            Press.LONG_PRESS
+        )
+    }
+
+    private fun centerCoordinatesOf(adapterPosition: Int): CoordinatesProvider {
+        return object : CoordinatesProvider {
+            override fun calculateCoordinates(view: View): FloatArray {
+                val recyclerView = findRecyclerView(view)
+                var target: View? = null
+                for (i in 0 until recyclerView.childCount) {
+                    val child = recyclerView.getChildAt(i)
+                    if (recyclerView.getChildAdapterPosition(child) == adapterPosition) {
+                        target = child
+                        break
+                    }
+                }
+                val item = target
+                    ?: return GeneralLocation.CENTER.calculateCoordinates(view)
+                val location = IntArray(2)
+                item.getLocationOnScreen(location)
+                return floatArrayOf(
+                    location[0] + item.width / 2f,
+                    location[1] + item.height / 2f
+                )
+            }
+        }
+    }
+
+    private fun findRecyclerView(view: View): RecyclerView {
+        var current: View? = view
+        while (current != null && current !is RecyclerView) {
+            current = current.parent as? View
+        }
+        return current as RecyclerView
+    }
+}

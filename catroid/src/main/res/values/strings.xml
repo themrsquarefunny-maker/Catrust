@@ -717,7 +717,7 @@
     <string formatted="false" name="add_look_draw_new_image">Draw</string>
     <string formatted="false" name="add_look_choose_image">Gallery</string>
     <string formatted="false" name="add_look_media_library">Looks</string>
-    <string formatted="false" name="add_look_from_local_project">Local projects</string>
+    <string formatted="false" name="add_look_from_local_project">Import from a local project</string>
     <string name="add_look_empty_object">Empty object</string>
     <string name="add_look_actors_and_object">Local actors and objects</string>
     <!--  -->
