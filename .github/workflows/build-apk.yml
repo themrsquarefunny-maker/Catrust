@@ -67,7 +67,10 @@ jobs:
           if [ "$status" -ne 0 ]; then
             echo "## Build log (last 300 lines)" >> "$GITHUB_STEP_SUMMARY"
             tail -n 300 build.log >> "$GITHUB_STEP_SUMMARY"
-            grep -E "^(e: |\S+\.kt:\d+:\d+:|\S+\.java:\d+: error:|> Task .*FAILED|FAILURE:|\* What went wrong|Could not|Execution failed)" build.log | head -n 60 | while IFS= read -r line; do echo "::error::${line:0:500}"; done
+            echo "::error::===== What went wrong section ====="
+            grep -A 45 "What went wrong" build.log | head -n 46 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
+            echo "::error::===== Error-like lines ====="
+            grep -iE "caused by:|unresolved|cannot find|does not exist|no such|error:|exception|failed" build.log | grep -v "Process completed" | head -n 40 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
             exit "$status"
           fi
 
@@ -107,7 +110,10 @@ jobs:
           if [ "$status" -ne 0 ]; then
             echo "## Build log (last 300 lines)" >> "$GITHUB_STEP_SUMMARY"
             tail -n 300 build.log >> "$GITHUB_STEP_SUMMARY"
-            grep -E "^(e: |\S+\.kt:\d+:\d+:|\S+\.java:\d+: error:|> Task .*FAILED|FAILURE:|\* What went wrong|Could not|Execution failed)" build.log | head -n 60 | while IFS= read -r line; do echo "::error::${line:0:500}"; done
+            echo "::error::===== What went wrong section ====="
+            grep -A 45 "What went wrong" build.log | head -n 46 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
+            echo "::error::===== Error-like lines ====="
+            grep -iE "caused by:|unresolved|cannot find|does not exist|no such|error:|exception|failed" build.log | grep -v "Process completed" | head -n 40 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
             exit "$status"
           fi
 
