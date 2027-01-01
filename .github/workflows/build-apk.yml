@@ -70,7 +70,7 @@ jobs:
             echo "::error::===== What went wrong section ====="
             grep -A 45 "What went wrong" build.log | head -n 46 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
             echo "::error::===== Error-like lines ====="
-            grep -iE "caused by:|unresolved|cannot find|does not exist|no such|error:|exception|failed" build.log | grep -v "Process completed" | head -n 40 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
+            grep -E "^e: |\.kt:[0-9]+:[0-9]+:|\.java:[0-9]+:|caused by:|Unresolved|Cannot|error:|FAILURE|Execution failed" build.log | grep -v "Process completed" | head -n 40 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
             exit "$status"
           fi
 
@@ -113,7 +113,7 @@ jobs:
             echo "::error::===== What went wrong section ====="
             grep -A 45 "What went wrong" build.log | head -n 46 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
             echo "::error::===== Error-like lines ====="
-            grep -iE "caused by:|unresolved|cannot find|does not exist|no such|error:|exception|failed" build.log | grep -v "Process completed" | head -n 40 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
+            grep -E "^e: |\.kt:[0-9]+:[0-9]+:|\.java:[0-9]+:|caused by:|Unresolved|Cannot|error:|FAILURE|Execution failed" build.log | grep -v "Process completed" | head -n 40 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
             exit "$status"
           fi
 
