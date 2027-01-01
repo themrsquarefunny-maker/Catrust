@@ -1,0 +1,96 @@
+name: Build Pocket Code APK
+
+# Builds installable debug APKs and uploads them as workflow artifacts:
+#  - pocket-code: the full Pocket Code editor/engine app (catroid flavor)
+#  - standalone:  the standalone engine app (standalone flavor), i.e. the
+#                 Catroid runtime packaged as a self-contained app. Pass a
+#                 project zip via the localProjectZip/suffix inputs to embed
+#                 a specific project in the standalone APK, or leave them
+#                 empty to build the plain engine with its default project.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Which APK to build"
+        type: choice
+        options:
+          - both
+          - pocketcode
+          - standalone
+        default: both
+      localProjectZip:
+        description: "Standalone only: path (in the repo) to a project zip to embed, e.g. exported .zip from the in-app APK builder"
+        type: string
+        default: ""
+      suffix:
+        description: "Standalone only: project suffix/applicationId suffix, required when localProjectZip is set"
+        type: string
+        default: ""
+
+env:
+  JAVA_VERSION: 21
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-pocketcode:
+    name: Build Pocket Code APK
+    if: ${{ inputs.target == 'both' || inputs.target == 'pocketcode' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Pocket Code debug APK
+        run: ./gradlew -Pindependent='#${{ github.run_number }} ${{ github.ref_name }}' assembleCatroidDebug --stacktrace
+
+      - name: Upload Pocket Code APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocket-code-apk
+          path: catroid/build/outputs/apk/catroid/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  build-standalone:
+    name: Build standalone engine APK
+    if: ${{ inputs.target == 'both' || inputs.target == 'standalone' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      STANDALONE_PARAMS: ${{ inputs.localProjectZip != '' && format('-PlocalProjectZip={0} -Psuffix={1}', inputs.localProjectZip, inputs.suffix) || '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build standalone debug APK
+        run: ./gradlew -Pindependent='#${{ github.run_number }} ${{ github.ref_name }}' ${{ env.STANDALONE_PARAMS }} assembleStandaloneDebug --stacktrace
+
+      - name: Upload standalone APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: standalone-engine-apk
+          path: catroid/build/outputs/apk/standalone/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
