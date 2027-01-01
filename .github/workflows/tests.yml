@@ -1,0 +1,141 @@
+name: Tests
+
+# Real automated bug detection for Catrust:
+#  - unit-tests: JVM/Robolectric tests (group hierarchy, drag-and-drop adapter).
+#    Failures are reported as PR annotations with the test failure messages.
+#  - emulator-tests: the same core group operations executed on a real Android
+#    emulator (API 34), so crashes that only happen on device are caught too.
+# The APK-building workflow (build-apk.yml) stays independent and unchanged.
+
+on:
+  pull_request:
+    branches:
+      - develop
+  workflow_dispatch:
+
+env:
+  JAVA_VERSION: 21
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  unit-tests:
+    name: JVM unit tests (groups)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run group unit tests
+        run: |
+          set +e
+          ./gradlew :catroid:testCatroidDebugUnitTest \
+            --tests "org.catrobat.catroid.test.content.group.GroupHierarchyTest" \
+            --tests "org.catrobat.catroid.test.ui.GroupDragAdapterTest" 2>&1 | tee test.log
+          status=${PIPESTATUS[0]}
+          exit "$status"
+        id: unit
+
+      - name: Report test results as annotations
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, os, sys
+          import xml.etree.ElementTree as ET
+
+          files = sorted(glob.glob("catroid/build/test-results/testCatroidDebugUnitTest/*.xml"))
+          total = failures = errors = skipped = 0
+          messages = []
+          for path in files:
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              total += int(root.get("tests", 0))
+              failures += int(root.get("failures", 0))
+              errors += int(root.get("errors", 0))
+              skipped += int(root.get("skipped", 0))
+              for case in root.iter("testcase"):
+                  for problem in list(case):
+                      if problem.tag in ("failure", "error"):
+                          text = (problem.get("message") or problem.text or "")[:400]
+                          messages.append(f"{case.get('classname')}.{case.get('name')}: {text}")
+          summary = os.environ.get("GITHUB_STEP_SUMMARY", "")
+          with open(summary, "a") as fh:
+              fh.write("## JVM unit tests (groups)\n\n")
+              fh.write(f"- Tests executed: **{total}**\n- Failures: {failures}\n- Errors: {errors}\n- Skipped: {skipped}\n\n")
+              if not files:
+                  fh.write("No JUnit XML results were produced (compilation or infrastructure failure — see the annotations and the log tail in the build job).\n")
+              for msg in messages[:20]:
+                  fh.write(f"- {msg}\n")
+          for msg in messages[:20]:
+              print("::error::" + msg.replace("\n", " ")[:450])
+          if not files:
+              print("::error::No unit test results produced; see build log tail.")
+          PY
+          if [ -f test.log ]; then
+            if ! ls catroid/build/test-results/testCatroidDebugUnitTest/*.xml >/dev/null 2>&1; then
+              echo "::error::===== Gradle failure (no test results) ====="
+              grep -E "^e: |\.java:[0-9]+: error:" test.log | head -n 20 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
+              grep -A 25 "What went wrong" test.log | head -n 26 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
+            fi
+          fi
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: |
+            catroid/build/reports/tests/testCatroidDebugUnitTest
+            catroid/build/test-results/testCatroidDebugUnitTest
+          if-no-files-found: warn
+          retention-days: 14
+
+  emulator-tests:
+    name: Emulator tests (groups, API 34)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run instrumented group test on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: Nexus 6
+          script: ./gradlew :catroid:connectedCatroidDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.catrobat.catroid.test.content.group.GroupInstrumentedTest
+
+      - name: Upload emulator test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-test-reports
+          path: |
+            catroid/build/reports/androidTests/connected
+            catroid/build/outputs/androidTest-results
+          if-no-files-found: warn
+          retention-days: 14
