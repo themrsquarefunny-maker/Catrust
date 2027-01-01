@@ -70,7 +70,6 @@ import org.catrobat.catroid.io.StageAudioFocus;
 import org.catrobat.catroid.nfc.NfcHandler;
 import org.catrobat.catroid.stage.gamepad.AndroidGamepadInputAdapter;
 import org.catrobat.catroid.stage.gamepad.StageGamepadInputAdapterFactory;
-import org.catrobat.catroid.ui.MarketingActivity;
 import org.catrobat.catroid.ui.dialogs.StageDialog;
 import org.catrobat.catroid.ui.recyclerview.dialog.PlaySceneDialog;
 import org.catrobat.catroid.ui.runtimepermissions.BrickResourcesToRuntimePermissions;
@@ -94,7 +93,6 @@ import androidx.test.espresso.idling.CountingIdlingResource;
 
 import static org.catrobat.catroid.common.Constants.SCREENSHOT_AUTOMATIC_FILE_NAME;
 import static org.catrobat.catroid.stage.TestResult.TEST_RESULT_MESSAGE;
-import static org.catrobat.catroid.ui.MainMenuActivity.surveyCampaign;
 import static org.koin.java.KoinJavaComponent.get;
 
 public class StageActivity extends AndroidApplication implements PermissionHandlingActivity, PermissionAdaptingActivity {
@@ -155,31 +153,8 @@ public class StageActivity extends AndroidApplication implements PermissionHandl
 		// Toasts are shown above every screen. The render thread has stopped now, so no new one can follow.
 		ShowToastAction.cancelToasts();
 
-		if (surveyCampaign != null) {
-			surveyCampaign.endStageTime();
-
-			PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-
-			if (isApplicationSentToBackground(this) || !pm.isInteractive()) {
-				surveyCampaign.endAppTime(this);
-			}
-		}
 	}
 
-	private boolean isApplicationSentToBackground(final Context context) {
-		ActivityManager activityManager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
-		List<ActivityManager.RunningAppProcessInfo> runningProcesses = activityManager.getRunningAppProcesses();
-		for (ActivityManager.RunningAppProcessInfo processInfo : runningProcesses) {
-			if (processInfo.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
-				for (String activeProcess : processInfo.pkgList) {
-					if (activeProcess.equals(context.getPackageName())) {
-						return false;
-					}
-				}
-			}
-		}
-		return true;
-	}
 
 	@Override
 	public void onResume() {
@@ -188,10 +163,6 @@ public class StageActivity extends AndroidApplication implements PermissionHandl
 		super.onResume();
 		activeStageActivity = new WeakReference<>(this);
 
-		if (surveyCampaign != null) {
-			surveyCampaign.startAppTime(this);
-			surveyCampaign.startStageTime();
-		}
 	}
 
 	@Override
@@ -298,7 +269,7 @@ public class StageActivity extends AndroidApplication implements PermissionHandl
 			return;
 		}
 		if (BuildConfig.FEATURE_APK_GENERATOR_ENABLED) {
-			StageExitController.requestExitOfRunningStage(this::finishToMarketingScreen);
+			StageExitController.requestExitOfRunningStage(this::finishFromStandalone);
 		} else {
 			StageExitController.requestExitOfRunningStage(this::showStageMenu);
 		}
@@ -321,15 +292,13 @@ public class StageActivity extends AndroidApplication implements PermissionHandl
 		finish();
 	}
 
-	private void finishToMarketingScreen() {
+	private void finishFromStandalone() {
 		BluetoothDeviceService service = ServiceProvider.getService(CatroidService.BLUETOOTH_DEVICE_SERVICE);
 		if (service != null) {
 			service.disconnectDevices();
 		}
 
 		TextToSpeechHolder.getInstance().deleteSpeechFiles();
-		Intent marketingIntent = new Intent(this, MarketingActivity.class);
-		startActivity(marketingIntent);
 		finish();
 	}
 

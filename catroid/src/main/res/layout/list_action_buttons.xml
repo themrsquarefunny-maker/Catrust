@@ -59,6 +59,21 @@
         android:onClick="handlePlayButton" />
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/button_add_group"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignParentBottom="true"
+        android:layout_toStartOf="@id/button_add"
+        android:layout_marginEnd="@dimen/material_design_spacing_large"
+        android:layout_marginBottom="@dimen/material_design_spacing_large"
+        android:src="@drawable/ic_group"
+        android:tint="@color/solid_white"
+        app:backgroundTint="@color/action_button"
+        app:elevation="10dp"
+        android:contentDescription="@string/new_group"
+        android:visibility="gone" />
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/button_add"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

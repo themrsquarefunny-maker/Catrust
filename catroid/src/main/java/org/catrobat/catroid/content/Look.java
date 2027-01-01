@@ -126,7 +126,13 @@ public class Look extends Image {
 	}
 
 	public synchronized boolean isLookVisible() {
-		return lookVisible;
+		// Group eye visibility is orthogonal to Hide/Show bricks: hiding a group
+		// suppresses rendering and touch without modifying lookVisible or stopping scripts.
+		return lookVisible && !isHiddenByGroup();
+	}
+
+	private boolean isHiddenByGroup() {
+		return sprite != null && sprite.isHiddenByGroup();
 	}
 
 	public synchronized void setLookVisible(boolean lookVisible) {
@@ -157,7 +163,7 @@ public class Look extends Image {
 	}
 
 	public void copyTo(final Look destination) {
-		destination.setLookVisible(this.isLookVisible());
+		destination.setLookVisible(this.lookVisible);
 		destination.setPositionInUserInterfaceDimensionUnit(this.getXInUserInterfaceDimensionUnit(),
 				this.getYInUserInterfaceDimensionUnit());
 		destination.setSizeInUserInterfaceDimensionUnit(this.getSizeInUserInterfaceDimensionUnit());

@@ -39,11 +39,8 @@ import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.view.menu.MenuBuilder
 import androidx.appcompat.widget.Toolbar
-import com.google.android.gms.analytics.HitBuilders.ScreenViewBuilder
-import org.catrobat.catroid.CatroidApplication
 import org.catrobat.catroid.R
 import org.catrobat.catroid.cast.CastManager
-import org.catrobat.catroid.ui.MainMenuActivity.Companion.surveyCampaign
 import org.catrobat.catroid.ui.runtimepermissions.PermissionHandlingActivity
 import org.catrobat.catroid.ui.runtimepermissions.PermissionRequestActivityExtension
 import org.catrobat.catroid.ui.runtimepermissions.RequiresPermissionTask
@@ -120,16 +117,8 @@ abstract class BaseActivity : AppCompatActivity(), PermissionHandlingActivity {
         }
 
         invalidateOptionsMenu()
-        googleAnalyticsTrackScreenResume()
-
-        surveyCampaign?.startAppTime(this)
     }
 
-    protected fun googleAnalyticsTrackScreenResume() {
-        val googleTracker = (application as CatroidApplication).defaultTracker
-        googleTracker.setScreenName(this.javaClass.name)
-        googleTracker.send(ScreenViewBuilder().build())
-    }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
@@ -172,43 +161,4 @@ abstract class BaseActivity : AppCompatActivity(), PermissionHandlingActivity {
         )
     }
 
-    override fun onPause() {
-        super.onPause()
-        val pm = getSystemService(POWER_SERVICE) as PowerManager
-        if (isApplicationSentToBackground(this) || !pm.isInteractive) {
-            surveyCampaign?.endAppTime(this)
-        }
-    }
-
-    private fun isApplicationSentToBackground(context: Context): Boolean {
-        val activityManager = context.getSystemService(ACTIVITY_SERVICE) as ActivityManager
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val tasks = activityManager.getRunningTasks(1)
-            if (tasks == null || tasks.isEmpty()) {
-                return true
-            }
-            val topActivity = tasks[0].topActivity
-            if (topActivity?.packageName == context.packageName) {
-                return false
-            }
-        } else {
-            val runningProcesses = activityManager.runningAppProcesses
-            for (processInfo in runningProcesses) {
-                if (processInfo.importance == RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
-                    return checkActiveProcess(processInfo, context)
-                }
-            }
-        }
-        return true
-    }
-
-    private fun checkActiveProcess(processInfo: RunningAppProcessInfo, context: Context): Boolean {
-        for (activeProcess in processInfo.pkgList) {
-            if (activeProcess == context.packageName) {
-                return false
-            }
-        }
-        return true
-    }
 }

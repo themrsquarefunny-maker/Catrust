@@ -32,8 +32,9 @@
         android:smallScreens="true"
         android:xlargeScreens="false" />
 
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Only needed when a user program explicitly uses network/MQTT/Cast bricks.
+         Editor, projects, groups and APK export never require a connection. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -43,8 +44,6 @@
         android:maxSdkVersion="32"
         tools:replace="android:maxSdkVersion" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
@@ -63,7 +62,6 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.USE_CREDENTIALS" />
     <uses-permission android:name="android.permission.BROADCAST_CLOSE_SYSTEM_DIALOGS"
         tools:ignore="ProtectedPermissions" />
 
@@ -87,13 +85,8 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
-    <!-- foreground services -->
+    <!-- foreground services used only by optional device bricks (e.g. MQTT) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-
-    <!-- foreground services -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application
         android:name=".CatroidApplication"
@@ -108,11 +101,16 @@
         android:requestLegacyExternalStorage="false"
         tools:ignore="UnusedAttribute"
         tools:replace="android:label,android:allowBackup,android:name,android:theme"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="false">
 
         <property
             android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
             android:value="true" />
+
+        <activity
+            android:name=".ui.ApkBuilderActivity"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".ui.SettingsActivity"
@@ -121,21 +119,12 @@
 
         <activity
             android:name=".ui.MainMenuActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="${standaloneOrientation}"
             android:exported="true"
             android:windowSoftInputMode="adjustNothing">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="${intentFilterScheme}"
-                    android:host="${intentFilterHost}"
-                    android:pathPattern="${intentFilterPathPattern}"/>
-                <data android:host="share.catrob.at" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />
@@ -148,27 +137,14 @@
         </activity>
 
         <activity
-            android:name=".ui.MarketingActivity"
-            android:screenOrientation="portrait" />
-
-        <activity
             android:name=".ui.NfcTagsActivity"
             android:screenOrientation="portrait" />
-
-        <activity
-            android:name=".ui.WebViewActivity"
-            android:screenOrientation="portrait" />
-
-        <activity
-            android:name=".ui.ProjectUploadActivity"
-            android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustNothing"/>
 
         <activity
             android:name=".stage.StageActivity"
             android:configChanges="orientation|screenSize"
             android:label="@string/stage"
-            android:screenOrientation="portrait"
+            android:screenOrientation="${standaloneOrientation}"
             android:theme="@android:style/Theme.Light.NoTitleBar.Fullscreen" />
 
         <activity
@@ -216,28 +192,12 @@
         </activity>
 
         <activity
-            android:name=".ui.SignInActivity"
-            android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustNothing" />
-
-        <activity
             android:name=".ui.recyclerview.backpack.BackpackActivity"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustNothing" />
 
         <activity
             android:name=".ui.recyclerview.backpack.ActorAndObjectActivity"
-            android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustNothing" />
-
-        <activity
-            android:name=".ui.ScratchConverterActivity"
-            android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustNothing">
-        </activity>
-
-        <activity
-            android:name=".ui.ScratchProgramDetailsActivity"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustNothing" />
 
@@ -276,14 +236,6 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
-        <service
-            android:name=".transfers.project.ProjectUploadService"
-            android:foregroundServiceType="dataSync" />
-        <service
-            android:name=".transfers.project.ProjectDownloadService"
-            android:foregroundServiceType="dataSync" />
-        <service android:name=".transfers.MediaDownloadService" />
-        <service android:name=".utils.notifications.StatusBarNotificationManager$NotificationActionService" />
         <service android:name=".cast.CastService"/>
 
         <provider

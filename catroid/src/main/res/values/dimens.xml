@@ -79,6 +79,7 @@
     <dimen name="view_holder_padding">16dp</dimen>
     <dimen name="view_holder_padding_small">10dp</dimen>
     <dimen name="sprite_group_item_view_holder_padding">40dp</dimen>
+    <dimen name="group_indent">20dp</dimen>
     <dimen name="checkbox_margin">16dp</dimen>
 
     <!-- Activity -->

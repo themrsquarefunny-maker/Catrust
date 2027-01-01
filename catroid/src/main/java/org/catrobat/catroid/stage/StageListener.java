@@ -58,6 +58,7 @@ import org.catrobat.catroid.common.ScreenModes;
 import org.catrobat.catroid.common.ScreenValues;
 import org.catrobat.catroid.common.ThreadScheduler;
 import org.catrobat.catroid.content.EventWrapper;
+import org.catrobat.catroid.content.GroupHierarchy;
 import org.catrobat.catroid.content.Look;
 import org.catrobat.catroid.content.Project;
 import org.catrobat.catroid.content.Scene;
@@ -300,6 +301,7 @@ public class StageListener implements ApplicationListener {
 			sprite.look.createBrightnessContrastHueShader();
 			stage.addActor(sprite.look);
 		}
+		GroupHierarchy.applyVisibility(scene, sprites);
 
 		penActor = new PenActor();
 		stage.addActor(penActor);
@@ -603,6 +605,7 @@ public class StageListener implements ApplicationListener {
 		shapeRenderer.setProjectionMatrix(camera.combined);
 
 		if (scene.firstStart) {
+			GroupHierarchy.applyVisibility(scene, sprites);
 			for (Sprite sprite : sprites) {
 				sprite.initializeEventThreads(EventId.START);
 				sprite.initConditionScriptTriggers();
@@ -955,6 +958,11 @@ public class StageListener implements ApplicationListener {
 
 	public ShowBubbleActor getBubbleActorForSprite(Sprite sprite) {
 		return bubbleActorMap.get(sprite);
+	}
+
+	/** Re-applies group eye visibility to all stage sprites and their clones. */
+	public void refreshGroupVisibility() {
+		GroupHierarchy.applyVisibility(scene, sprites);
 	}
 
 	public List<Sprite> getSpritesFromStage() {

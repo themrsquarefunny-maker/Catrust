@@ -45,7 +45,6 @@ import org.catrobat.catroid.WaitForConditionAction.Companion.waitFor
 import org.catrobat.catroid.common.Constants
 import org.catrobat.catroid.common.defaultprojectcreators.ChromeCastProjectCreator
 import org.catrobat.catroid.ui.ProjectActivity
-import org.catrobat.catroid.ui.WebViewActivity
 import org.catrobat.catroid.ui.settingsfragments.SettingsFragment
 import org.catrobat.catroid.uiespresso.util.rules.FragmentActivityTestRule
 import org.hamcrest.Matcher
@@ -63,7 +62,6 @@ class ChromeCastDialogTest {
     private val projectName = javaClass.simpleName
     private val projectManager: ProjectManager by inject(ProjectManager::class.java)
     private lateinit var expectedIntent: Matcher<Intent>
-    private lateinit var expectedWebIntent: Matcher<Intent>
     private val timeout = 5000L
 
     @get:Rule
@@ -89,10 +87,6 @@ class ChromeCastDialogTest {
             IntentMatchers.hasComponent(Constants.POCKET_PAINT_INTENT_ACTIVITY_NAME),
             IntentMatchers.hasAction("android.intent.action.MAIN"),
             IntentMatchers.hasCategories(Matchers.hasItem(Matchers.equalTo("android.intent.category.LAUNCHER")))
-        )
-
-        expectedWebIntent = AllOf.allOf(
-            IntentMatchers.hasComponent(WebViewActivity::class.java.name)
         )
 
         val resultData = Intent()
@@ -126,23 +120,6 @@ class ChromeCastDialogTest {
         addEmptySprite()
         onView(withText(R.string.cancel))
             .perform(click())
-        onView(withText(R.string.cast_searching_for_cast_devices))
-            .check(doesNotExist())
-    }
-
-    @Test
-    fun testNotShowDialogOnCancelledSelection() {
-        onView(withId(R.id.button_add))
-            .perform(click())
-        onView(withId(R.id.dialog_new_look_media_library))
-            .perform(click())
-
-        Intents.intended(expectedWebIntent)
-
-        pressBack()
-        pressBack()
-        Espresso.closeSoftKeyboard()
-
         onView(withText(R.string.cast_searching_for_cast_devices))
             .check(doesNotExist())
     }

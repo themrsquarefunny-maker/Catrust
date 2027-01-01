@@ -23,13 +23,22 @@
 package org.catrobat.catroid.merge;
 
 import org.catrobat.catroid.common.Nameable;
-import org.catrobat.catroid.ui.recyclerview.dialog.ReplaceExistingProjectDialogFragment;
 import org.catrobat.catroid.ui.recyclerview.dialog.textwatcher.InputWatcher;
+import org.catrobat.catroid.utils.FileMetaDataExtractor;
+
+import java.io.File;
+
+import static org.catrobat.catroid.common.FlavoredConstants.DEFAULT_ROOT_DIRECTORY;
 
 public class NewProjectNameTextWatcher<T extends Nameable> extends InputWatcher.TextWatcher {
 
 	@Override
 	protected boolean isNameUnique(String name) {
-		return !ReplaceExistingProjectDialogFragment.projectExistsInDirectory(name);
+		return !projectExistsInDirectory(name);
+	}
+
+	public static Boolean projectExistsInDirectory(String projectName) {
+		String projectDirectoryName = FileMetaDataExtractor.encodeSpecialCharsForFileSystem(projectName);
+		return new File(DEFAULT_ROOT_DIRECTORY, projectDirectoryName).exists();
 	}
 }

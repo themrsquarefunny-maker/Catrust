@@ -50,13 +50,6 @@ android:paddingBottom="@dimen/dialog_content_area_padding_top">
                 android:textSize="?attr/medium"
                 app:drawableTopCompat="@drawable/ic_draw_image" />
 
-            <TextView
-                android:id="@+id/dialog_new_look_media_library"
-                android:background="@drawable/new_object_dialog_selector"
-                android:gravity="center"
-                android:text="@string/add_look_media_library"
-                android:textSize="?attr/medium"
-                app:drawableTopCompat="@drawable/ic_media_library_look" />
         </TableRow>
 
         <TableRow
