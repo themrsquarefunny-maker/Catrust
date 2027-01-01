@@ -153,3 +153,63 @@ retest with the new build.
   this is stated in the UI and in the generated README instead of being faked.
 - Permission detection aggregates brick-level required resources; formula-level
   resources (e.g. camera-distance formulas) are not included in this estimate.
+
+## Device-feedback round 2: nested-group incorporation still failing on phone (2027-01-01)
+
+New screenshots (12:28/12:29) showed the hierarchy still broken on a real
+phone even though emulator tests were green: (1) a collapsed "Grupo" with the
+object still in the main list below it; (2) the group expanded showing
+subgroup "Grupo (1)" but the object not inside. Root causes found in code
+(after reproducing the exact nested structure in JVM + Espresso tests):
+
+1. **Drop targeting gap (main suspect).** In `MultiViewSpriteAdapter.onItemMove`,
+   the pending parent was the hovered row's group. Releasing an object in the
+   slot *directly below a group header* — the natural aim for "into the
+   empty group", whose header is the only visible row — resolved to the root
+   item below the header, so the object silently stayed at root level.
+   Fix: drop in the slot directly below a `GroupSprite` header now enters
+   that group. New Espresso test `dragObjectJustBelowEmptySubgroupHeader_entersSubgroup`
+   (fails without the fix by construction: last hovered row is a root item).
+2. **Transient collapsed flag on items.** `Sprite.convert()` created
+   `GroupItemSprite` with transient `collapsed = true` (the default) and the
+   adapter *hid* such rows with layout height 0. After conversion or an
+   XStream reload (transient fields reset), incorporated objects could
+   render invisibly while present in the data. Fixes: `convert()` now sets
+   `collapsed = false`; the adapter no longer hides rows by height —
+   visibility is owned solely by `GroupHierarchy.flattenVisible`.
+3. Real-drag nested tests added (programmatic nesting alone was not enough):
+   drag object from below onto subgroup header, onto collapsed outer group,
+   and between groups (exactly once, no loss). All pass on emulator API 34.
+
+Verified: Tests run `53176777711` (JVM + emulator jobs green, incl. the new
+tests; suite now 15 JVM hierarchy + convert test + 4 drag-adapter + 2
+instrumented + 9 Espresso = 30 checks). Caveat stands: emulator/synthetic
+gestures cannot 100% reproduce a specific finger path on a specific phone;
+the new build (below) should be retested manually with the exact sequence.
+
+## Debug APK size: 226.3 MiB identified and halved (2027-01-01)
+
+The "~226 MB debug" was real: the universal debug APK measured
+**237,318,647 bytes (226.3 MiB)** — earlier "~95 MB" figures were GitHub's
+compressed artifact storage, not the APK. CI audit (`.github/scripts/apk_size_audit.py`,
+emitted as run annotations) breakdown of the universal APK:
+
+| component | MiB |
+|---|---|
+| dex (all deps, debug unminified) | 51.8 |
+| lib/x86 + x86_64 + arm64-v8a + armeabi-v7a | 146.9 (41.0 + 40.0 + 38.8 + 27.1) |
+| assets (face models + AAR assets) | 13.3 |
+| resources.arsc (76 locales) | 8.9 |
+| res/ | 6.1 |
+
+Fix: **ABI splits** (`splits.abi` in `catroid/build.gradle`, universalApk=false,
+signedRelease names kept unique per ABI). Every feature/library is kept; each
+APK now carries only its architecture's native libraries. Measured after
+(run `53176777644`): `catroid-catroid-arm64-v8a-debug.apk` =
+**123,669,435 bytes (117.9 MiB)** — 108.4 MiB (−48%) smaller for phones.
+Emulator tests pass with splits (x86_64 split auto-installed). The remaining
+size is real functionality (dex of all engine/vision deps, arm64 natives,
+models, 76 locales); trimming further would mean removing features or
+languages, or compressing native libs at install time — deliberately not done.
+Debug vs release: release was not measured here (no signing key in CI);
+splits also apply to release outputs, and the AAB path is unaffected.
