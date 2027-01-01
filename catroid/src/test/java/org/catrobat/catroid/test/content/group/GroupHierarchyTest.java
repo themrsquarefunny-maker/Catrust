@@ -389,6 +389,17 @@ public class GroupHierarchyTest {
 	}
 
 	@Test
+	public void reparent_plainSprite_convertedItemIsNotCollapsed() {
+		GroupSprite group = addGroup("Group");
+		Sprite plain = new Sprite("Plain");
+		scene.addSprite(plain);
+		Sprite result = GroupHierarchy.reparent(scene, plain, group);
+		assertTrue(result instanceof GroupItemSprite);
+		assertFalse("A freshly incorporated object must be rendered visible",
+				((GroupItemSprite) result).isCollapsed());
+	}
+
+	@Test
 	public void convert_groupItemToPlain_keepsScriptsAndLookPosition() {
 		GroupSprite group = addGroup("Group");
 		GroupItemSprite item = addItemToGroup(group, "Item");

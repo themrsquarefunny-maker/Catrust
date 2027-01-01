@@ -75,7 +75,11 @@ jobs:
 
       - name: Audit APK size composition
         if: always()
-        run: python3 .github/scripts/apk_size_audit.py $(ls -S catroid/build/outputs/apk/catroid/debug/*.apk | head -n 1)
+        run: |
+          for apk in catroid/build/outputs/apk/catroid/debug/*.apk; do
+            [ -f "$apk" ] || continue
+            python3 .github/scripts/apk_size_audit.py "$apk"
+          done
 
       - name: Upload Pocket Code APK
         uses: actions/upload-artifact@v4
@@ -121,6 +125,14 @@ jobs:
             fi
             exit "$status"
           fi
+
+      - name: Audit APK size composition
+        if: always()
+        run: |
+          for apk in catroid/build/outputs/apk/standalone/debug/*.apk; do
+            [ -f "$apk" ] || continue
+            python3 .github/scripts/apk_size_audit.py "$apk"
+          done
 
       - name: Upload standalone APK
         uses: actions/upload-artifact@v4

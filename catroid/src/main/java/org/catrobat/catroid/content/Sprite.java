@@ -467,6 +467,10 @@ public class Sprite implements Nameable, Serializable {
 			convertedSprite = new Sprite(name);
 		} else if (convertToGroupItemSprite) {
 			convertedSprite = new GroupItemSprite(name);
+			// A sprite that just entered a group is shown with its group;
+			// visibility inside the list is owned by GroupHierarchy.flattenVisible,
+			// so the transient collapsed flag must never hide it.
+			((GroupItemSprite) convertedSprite).setCollapsed(false);
 		} else {
 			Log.d(TAG, "Nothing to convert: if this is not what you wanted have a look at the convert flags.");
 			return this;

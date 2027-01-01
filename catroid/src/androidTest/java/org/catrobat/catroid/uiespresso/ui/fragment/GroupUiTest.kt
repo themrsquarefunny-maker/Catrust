@@ -470,6 +470,42 @@ class GroupUiTest {
         )
     }
 
+    @Test
+    fun dragObjectJustBelowEmptySubgroupHeader_entersSubgroup() {
+        val (project, _, inner) = createNestedProject(
+            "GroupUiNestedDropBelowHeaderTest", outerCollapsed = false, innerCollapsed = false
+        )
+        project.defaultScene.addSprite(Sprite("OtherRoot"))
+        project.defaultScene.addSprite(Sprite("Mi actor u objeto (2)"))
+        baseActivityTestRule.launchActivity()
+
+        assertEquals(
+            listOf("Background", "Grupo", "Grupo (1)", "OtherRoot", "Mi actor u objeto (2)"),
+            visibleItemNames()
+        )
+
+        // Drag the object up so it ends in the slot directly below the empty
+        // subgroup header (last hovered row = OtherRoot). A user aiming "into
+        // the group" by releasing just below its header must enter the group.
+        onView(withId(R.id.recycler_view)).perform(
+            actionOnItemAtPosition<RecyclerView.ViewHolder>(4, dragToPosition(3))
+        )
+
+        onView(withText("Mi actor u objeto (2)")).check(matches(isDisplayed()))
+        val scene = projectManager.currentlyEditedScene
+        val moved = scene.spriteList.firstOrNull { it.name == "Mi actor u objeto (2)" }
+        assertNotNull("Object must not be lost by the drag", moved)
+        assertTrue(moved is GroupItemSprite)
+        assertEquals(
+            "Dropping just below the subgroup header must enter the subgroup",
+            GroupHierarchy.getGroupId(inner), moved!!.parentGroupId
+        )
+        assertEquals(
+            listOf("Background", "Grupo", "Grupo (1)", "Mi actor u objeto (2)", "OtherRoot"),
+            visibleItemNames()
+        )
+    }
+
     private fun visibleItemNames(): List<String> {
         var names: List<String> = emptyList()
         val activity = baseActivityTestRule.activity

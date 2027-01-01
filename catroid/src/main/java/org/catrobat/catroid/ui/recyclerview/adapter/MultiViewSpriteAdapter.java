@@ -157,13 +157,15 @@ public class MultiViewSpriteAdapter extends SpriteAdapter {
 		}
 
 		if (holder.getItemViewType() == SPRITE_GROUP_ITEM) {
+			// Visibility of group items is decided solely by
+			// GroupHierarchy.flattenVisible (descendants of collapsed groups
+			// are not in this list at all). Never hide a row via layout
+			// height here: the transient collapsed flag defaults to true
+			// after conversion/XStream reload and used to make incorporated
+			// objects disappear from the list.
 			LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams
 					.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 			holder.itemView.setLayoutParams(params);
-			if (((GroupItemSprite) item).isCollapsed()) {
-				params.height = 0;
-				holder.itemView.setLayoutParams(params);
-			}
 		}
 
 		Bitmap lookData = null;
@@ -240,6 +242,16 @@ public class MultiViewSpriteAdapter extends SpriteAdapter {
 			newParent = (GroupSprite) target;
 		} else {
 			newParent = GroupHierarchy.findParentGroup(items, target);
+			if (newParent == null && targetPosition > 0) {
+				// Releasing the object in the slot directly below a group
+				// header means "into this group" — especially for an empty
+				// group, whose header row is the only visible drop target.
+				// Without this, the object silently stayed at root level.
+				Sprite above = items.get(targetPosition - 1);
+				if (above instanceof GroupSprite) {
+					newParent = (GroupSprite) above;
+				}
+			}
 		}
 		pendingMovedSprite = moved;
 		pendingNewParent = newParent;
