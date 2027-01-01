@@ -29,8 +29,6 @@ import android.os.Build;
 import android.os.StrictMode;
 import android.util.Log;
 
-import com.google.android.gms.analytics.GoogleAnalytics;
-import com.google.android.gms.analytics.Tracker;
 import com.huawei.agconnect.AGConnectInstance;
 import com.huawei.agconnect.config.AGConnectServicesConfig;
 import com.huawei.hms.mlsdk.common.MLApplication;
@@ -46,9 +44,6 @@ public class CatroidApplication extends Application {
 
 	private static Context context;
 	public static String defaultSystemLanguage;
-
-	private static GoogleAnalytics googleAnalytics;
-	private static Tracker googleTracker;
 
 	@TargetApi(31)
 	@Override
@@ -72,12 +67,14 @@ public class CatroidApplication extends Application {
 
 		defaultSystemLanguage = Locale.getDefault().toLanguageTag();
 
-		googleAnalytics = GoogleAnalytics.getInstance(this);
-		googleAnalytics.setDryRun(BuildConfig.DEBUG);
-
+		// Offline build: no analytics, trackers or remote telemetry are initialized.
 		setupHuaweiMobileServices();
 	}
 
+	/**
+	 * On-device Huawei ML requires a local AGConnect API key. This does not enable
+	 * any analytics or remote service for the editor itself.
+	 */
 	private void setupHuaweiMobileServices() {
 		if (AGConnectInstance.getInstance() == null) {
 			AGConnectInstance.initialize(this);
@@ -85,14 +82,6 @@ public class CatroidApplication extends Application {
 
 		String apiKey = AGConnectServicesConfig.fromContext(this).getString("client/api_key");
 		MLApplication.getInstance().setApiKey(apiKey);
-	}
-
-	public synchronized Tracker getDefaultTracker() {
-		if (googleTracker == null) {
-			googleTracker = googleAnalytics.newTracker(R.xml.global_tracker);
-		}
-
-		return googleTracker;
 	}
 
 	public static Context getAppContext() {

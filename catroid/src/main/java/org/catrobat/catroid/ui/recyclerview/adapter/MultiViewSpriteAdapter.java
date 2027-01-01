@@ -1,6 +1,6 @@
 /*
  * Catroid: An on-device visual programming system for Android devices
- * Copyright (C) 2010-2025 The Catrobat Team
+ * Copyright (C) 2010-2026 The Catrobat Team
  * (<http://developer.catrobat.org/credits>)
  *
  * This program is free software: you can redistribute it and/or modify
@@ -29,11 +29,15 @@ import android.graphics.drawable.Drawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 
+import org.catrobat.catroid.ProjectManager;
 import org.catrobat.catroid.R;
+import org.catrobat.catroid.content.GroupHierarchy;
 import org.catrobat.catroid.content.GroupItemSprite;
 import org.catrobat.catroid.content.GroupSprite;
+import org.catrobat.catroid.content.Scene;
 import org.catrobat.catroid.content.Sprite;
 import org.catrobat.catroid.ui.recyclerview.viewholder.CheckableViewHolder;
 import org.catrobat.catroid.ui.recyclerview.viewholder.ExtendedViewHolder;
@@ -52,6 +56,10 @@ public class MultiViewSpriteAdapter extends SpriteAdapter {
 
 	public static final String TAG = MultiViewSpriteAdapter.class.getSimpleName();
 
+	public interface OnGroupVisibilityClickListener {
+		void onGroupVisibilityClick(GroupSprite group);
+	}
+
 	@Retention(RetentionPolicy.SOURCE)
 	@IntDef({BACKGROUND, SPRITE_SINGLE, SPRITE_GROUP, SPRITE_GROUP_ITEM})
 	@interface ViewType {}
@@ -59,10 +67,30 @@ public class MultiViewSpriteAdapter extends SpriteAdapter {
 	private static final int SPRITE_SINGLE = 1;
 	private static final int SPRITE_GROUP = 2;
 	private static final int SPRITE_GROUP_ITEM = 3;
+
 	private View backgroundView;
+	private Scene scene;
+	private OnGroupVisibilityClickListener visibilityListener;
 
 	public MultiViewSpriteAdapter(List<Sprite> items) {
+		this(items, null);
+	}
+
+	public MultiViewSpriteAdapter(List<Sprite> items, Scene scene) {
 		super(items);
+		this.scene = scene;
+	}
+
+	public void setScene(Scene scene) {
+		this.scene = scene;
+	}
+
+	public void setOnGroupVisibilityClickListener(OnGroupVisibilityClickListener listener) {
+		this.visibilityListener = listener;
+	}
+
+	private Scene getScene() {
+		return scene != null ? scene : ProjectManager.getInstance().getCurrentlyEditedScene();
 	}
 
 	@Override
@@ -90,24 +118,38 @@ public class MultiViewSpriteAdapter extends SpriteAdapter {
 	@Override
 	public void onBindViewHolder(ExtendedViewHolder holder, int position) {
 		Context context = holder.itemView.getContext();
-
 		Sprite item = items.get(position);
 		holder.title.setText(item.getName());
 
+		applyIndentation(holder, position);
+
 		if (holder.getItemViewType() == SPRITE_GROUP) {
-			Drawable drawable = ((GroupSprite) item).isCollapsed()
+			GroupSprite group = (GroupSprite) item;
+			Drawable drawable = group.isCollapsed()
 					? ResourcesCompat.getDrawable(context.getResources(), R.drawable.ic_play,
 					context.getTheme())
 					: ResourcesCompat.getDrawable(context.getResources(), R.drawable.ic_play_down,
 					context.getTheme());
 			holder.image.setImageDrawable(drawable);
 			holder.checkBox.setVisibility(GONE);
+
+			ImageButton eyeButton = holder.itemView.findViewById(R.id.group_visibility_button);
+			if (eyeButton != null) {
+				eyeButton.setImageResource(group.isGroupVisible()
+						? R.drawable.ic_eye : R.drawable.ic_eye_off);
+				eyeButton.setOnClickListener(v -> {
+					if (visibilityListener != null) {
+						visibilityListener.onGroupVisibilityClick(group);
+					}
+				});
+			}
 			return;
 		}
 
 		if (holder.getItemViewType() == BACKGROUND) {
 			holder.itemView.setOnLongClickListener(null);
 			holder.checkBox.setVisibility(GONE);
+			return;
 		}
 
 		if (holder.getItemViewType() == SPRITE_GROUP_ITEM) {
@@ -138,6 +180,16 @@ public class MultiViewSpriteAdapter extends SpriteAdapter {
 		}
 	}
 
+	private void applyIndentation(ExtendedViewHolder holder, int position) {
+		View view = holder.itemView;
+		int basePadding = view.getResources().getDimensionPixelSize(R.dimen.view_holder_padding);
+		int endPadding = view.getResources().getDimensionPixelSize(R.dimen.view_holder_padding_small);
+		int indentStep = view.getResources().getDimensionPixelSize(R.dimen.group_indent);
+		int depth = position == 0 ? 0 : GroupHierarchy.getDepth(items, items.get(position));
+		view.setPadding(basePadding + depth * indentStep, view.getPaddingTop(),
+				endPadding, view.getPaddingBottom());
+	}
+
 	@Override
 	public @ViewType int getItemViewType(int position) {
 		if (position == 0) {
@@ -154,41 +206,28 @@ public class MultiViewSpriteAdapter extends SpriteAdapter {
 
 	@Override
 	public boolean onItemMove(int sourcePosition, int targetPosition) {
-		if (sourcePosition == 0 || targetPosition == 0) {
+		Scene currentScene = getScene();
+		if (currentScene == null || sourcePosition == 0 || targetPosition == 0
+				|| sourcePosition == targetPosition) {
+			return true;
+		}
+		Sprite moved = items.get(sourcePosition);
+		Sprite target = items.get(targetPosition);
+		if (moved == currentScene.getBackgroundSprite() || target == null) {
 			return true;
 		}
 
-		Sprite fromItem = items.get(sourcePosition);
-		Sprite toItem = items.get(targetPosition);
-
-		if (fromItem instanceof GroupSprite) {
-			return true;
+		GroupSprite newParent;
+		if (target instanceof GroupSprite && !((GroupSprite) target).isCollapsed()) {
+			newParent = (GroupSprite) target;
+		} else {
+			newParent = GroupHierarchy.findParentGroup(items, target);
 		}
-
-		if (toItem instanceof GroupSprite) {
-			GroupSprite groupItem = (GroupSprite) toItem;
-			if (targetPosition > sourcePosition) {
-				targetPosition += groupItem.getNumberOfItems();
-				fromItem.setConvertToGroupItemSprite(true);
-			} else {
-				fromItem.setConvertToSprite(true);
-			}
-			return super.onItemMove(sourcePosition, targetPosition);
-		}
-
-		if (!(fromItem instanceof GroupItemSprite) && toItem instanceof GroupItemSprite) {
-			fromItem.setConvertToGroupItemSprite(true);
-			return super.onItemMove(sourcePosition, targetPosition);
-		}
-
-		if (fromItem instanceof GroupItemSprite && !(toItem instanceof GroupItemSprite)) {
-			fromItem.setConvertToSprite(true);
-			return super.onItemMove(sourcePosition, targetPosition);
-		}
-
-		fromItem.setConvertToGroupItemSprite(false);
-		fromItem.setConvertToSprite(false);
-		return super.onItemMove(sourcePosition, targetPosition);
+		GroupHierarchy.reparent(currentScene, moved, newParent);
+		items.clear();
+		items.addAll(GroupHierarchy.flattenVisible(currentScene));
+		notifyDataSetChanged();
+		return true;
 	}
 
 	@Override

@@ -41,15 +41,17 @@ import org.catrobat.catroid.R
 import org.catrobat.catroid.common.Constants
 import org.catrobat.catroid.common.Constants.TMP_IMAGE_FILE_NAME
 import org.catrobat.catroid.common.SharedPreferenceKeys
+import org.catrobat.catroid.content.GroupHierarchy
 import org.catrobat.catroid.content.GroupSprite
+import org.catrobat.catroid.content.Scene
 import org.catrobat.catroid.content.Sprite
 import org.catrobat.catroid.io.StorageOperations
 import org.catrobat.catroid.merge.ImportProjectHelper
+import org.catrobat.catroid.stage.StageActivity
 import org.catrobat.catroid.ui.ProjectListActivity
 import org.catrobat.catroid.ui.ProjectListActivity.Companion.IMPORT_LOCAL_INTENT
 import org.catrobat.catroid.ui.SpriteActivity
 import org.catrobat.catroid.ui.UiUtils
-import org.catrobat.catroid.ui.WebViewActivity
 import org.catrobat.catroid.ui.controller.BackpackListManager
 import org.catrobat.catroid.ui.recyclerview.adapter.MultiViewSpriteAdapter
 import org.catrobat.catroid.ui.recyclerview.adapter.draganddrop.TouchHelperAdapterInterface
@@ -73,31 +75,15 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
     private val projectManager: ProjectManager by inject()
 
     private var currentSprite: Sprite? = null
+    private lateinit var currentScene: Scene
 
     internal inner class MultiViewTouchHelperCallback(adapterInterface: TouchHelperAdapterInterface?) :
         TouchHelperCallback(adapterInterface) {
 
         override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
             super.onSelectedChanged(viewHolder, actionState)
-            when (actionState) {
-                ItemTouchHelper.ACTION_STATE_IDLE -> {
-                    val items = adapter.items
-                    for (sprite in items) {
-                        if (sprite is GroupSprite) {
-                            continue
-                        }
-                        if (sprite?.toBeConverted() == true) {
-                            val convertedSprite = spriteController.convert(sprite)
-                            items[items.indexOf(sprite)] = convertedSprite
-                        }
-                    }
-                    for (item in items) {
-                        if (item is GroupSprite) {
-                            item.isCollapsed = item.isCollapsed
-                        }
-                    }
-                    adapter.notifyDataSetChanged()
-                }
+            if (actionState == ItemTouchHelper.ACTION_STATE_IDLE) {
+                refreshTree()
             }
         }
     }
@@ -112,7 +98,6 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
         val title: String = if (currentProject.sceneList.size < 2) {
             currentProject.name
         } else {
-            val currentScene = projectManager.currentlyEditedScene
             currentProject.name + ": " + currentScene.name
         }
         PreferenceManager.getDefaultSharedPreferences(requireContext()).edit()
@@ -150,32 +135,57 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
         }
     }
 
-    private fun showNewGroupDialog() {
+    fun showNewGroupDialog(parent: GroupSprite? = null) {
         val builder = TextInputDialog.Builder(requireContext())
         val uniqueNameProvider = UniqueNameProvider()
         builder.setHint(getString(R.string.sprite_group_name_label))
-            .setTextWatcher(DuplicateInputTextWatcher<Sprite>(adapter.items)).setText(
+            .setTextWatcher(DuplicateInputTextWatcher<Sprite>(currentScene.spriteList)).setText(
                 uniqueNameProvider.getUniqueNameInNameables(
-                    getString(R.string.default_group_name), adapter.items
+                    getString(R.string.default_group_name), currentScene.spriteList
                 )
             ).setPositiveButton(getString(R.string.ok)) { _: DialogInterface?, textInput: String? ->
-                adapter.add(GroupSprite(textInput))
+                val group = GroupSprite(textInput)
+                if (parent != null) {
+                    group.parentGroupId = GroupHierarchy.getGroupId(parent)
+                    parent.setCollapsed(false)
+                }
+                currentScene.addSprite(group)
+                GroupHierarchy.reorderHierarchy(currentScene)
+                refreshTree()
             }
-        builder.setTitle(R.string.new_group).setNegativeButton(R.string.cancel, null).show()
+        builder.setTitle(
+            if (parent == null) R.string.new_group else R.string.group_add_subgroup
+        ).setNegativeButton(R.string.cancel, null).show()
     }
 
     override fun initializeAdapter() {
         sharedPreferenceDetailsKey = SharedPreferenceKeys.SHOW_DETAILS_SPRITES_PREFERENCE_KEY
-        val items = projectManager.currentlyEditedScene.spriteList
-        adapter = MultiViewSpriteAdapter(items)
+        currentScene = projectManager.currentlyEditedScene
+        currentScene.checkForInvisibleSprites()
+        GroupHierarchy.reorderHierarchy(currentScene)
+        adapter = MultiViewSpriteAdapter(GroupHierarchy.flattenVisible(currentScene), currentScene)
+        (adapter as MultiViewSpriteAdapter).setOnGroupVisibilityClickListener { group ->
+            GroupHierarchy.setGroupVisible(currentScene, group, !group.isGroupVisible())
+            refreshTree()
+        }
         emptyView.setText(R.string.fragment_sprite_text_description)
         onAdapterReady()
+    }
+
+    private fun refreshTree() {
+        currentScene.checkForInvisibleSprites()
+        GroupHierarchy.reorderHierarchy(currentScene)
+        adapter.items.clear()
+        adapter.items.addAll(GroupHierarchy.flattenVisible(currentScene))
+        adapter.notifyDataSetChanged()
     }
 
     override fun packItems(selectedItems: List<Sprite?>) {
         setShowProgressBar(true)
         var packedItemCnt = 0
-        for (item in selectedItems) {
+        for (item in GroupHierarchy.filterTopLevelSelected(
+            currentScene, selectedItems.filterNotNull()
+        )) {
             try {
                 BackpackListManager.getInstance().sprites.add(spriteController.pack(item))
                 BackpackListManager.getInstance().saveBackpack()
@@ -206,16 +216,21 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
     override fun copyItems(selectedItems: List<Sprite?>) {
         setShowProgressBar(true)
         val currentProject = projectManager.currentProject
-        val currentScene = projectManager.currentlyEditedScene
         var copiedItemCnt = 0
-        for (item in selectedItems) {
+        for (item in GroupHierarchy.filterTopLevelSelected(
+            currentScene, selectedItems.filterNotNull()
+        )) {
             try {
-                adapter.add(spriteController.copy(item, currentProject, currentScene))
+                for (copy in spriteController.copySubtree(item, currentProject, currentScene, currentScene)) {
+                    currentScene.addSprite(copy)
+                }
                 copiedItemCnt++
             } catch (e: IOException) {
                 Log.e(TAG, Log.getStackTraceString(e))
             }
         }
+        GroupHierarchy.reorderHierarchy(currentScene)
+        refreshTree()
         if (copiedItemCnt > 0) {
             ToastUtil.showSuccess(
                 requireContext(), resources.getQuantityString(
@@ -234,17 +249,14 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
         var deletedItemsCount = 0
         for (item in selectedItems) {
             if (item is GroupSprite) {
-                for (sprite in item.groupItems) {
-                    sprite.setConvertToSprite(true)
-                    val convertedSprite = spriteController.convert(sprite)
-                    adapter.items[adapter.items.indexOf(sprite)] = convertedSprite
-                }
-                adapter.notifyDataSetChanged()
+                GroupHierarchy.removeGroupKeepChildren(currentScene, item)
+            } else {
+                spriteController.delete(item)
+                currentScene.removeSprite(item)
             }
-            spriteController.delete(item)
-            adapter.remove(item)
             deletedItemsCount++
         }
+        refreshTree()
         ToastUtil.showSuccess(
             requireContext(), resources.getQuantityString(
                 R.plurals.deleted_sprites, deletedItemsCount, deletedItemsCount
@@ -264,21 +276,10 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
     private fun importSpritesFromIntent(data: Intent?) {
         if (data?.hasExtra(IMPORT_LOCAL_INTENT) == true) {
             importSpriteFromUri(Uri.fromFile(File(data.getStringExtra(IMPORT_LOCAL_INTENT))))
-            return
-        }
-        val paths = data?.getStringArrayListExtra(WebViewActivity.MEDIA_FILE_PATHS)
-        if (!paths.isNullOrEmpty()) {
-            paths.forEach { importSpriteFromUri(Uri.fromFile(File(it))) }
-            return
-        }
-        val single = data?.getStringExtra(WebViewActivity.MEDIA_FILE_PATH)
-        if (single != null) {
-            importSpriteFromUri(Uri.fromFile(File(single)))
         }
     }
 
     private fun importSpriteFromUri(uri: Uri) {
-        val currentScene = projectManager.currentlyEditedScene
         val resolvedFileName =
             StorageOperations.resolveFileName(requireActivity().contentResolver, uri)
         val lookFileName: String
@@ -295,8 +296,18 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
         if (!importProjectHelper.checkForConflicts()) {
             return
         }
-        if (currentSprite != null) {
+        if (currentSprite is GroupSprite) {
+            val group = currentSprite as GroupSprite
+            val imported = importProjectHelper.addObjectDataToNewSprite(null)
+            if (imported != null) {
+                currentScene.addSprite(imported)
+                GroupHierarchy.reparent(currentScene, imported, group)
+            }
+            currentSprite = null
+            refreshTree()
+        } else if (currentSprite != null) {
             importProjectHelper.addObjectDataToNewSprite(currentSprite)
+            refreshTree()
         } else {
             importProjectHelper.rejectImportDialog(null)
         }
@@ -317,20 +328,20 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
 
     override fun renameItem(item: Sprite?, name: String) {
         item?.rename(name)
+        refreshTree()
         finishActionMode()
     }
 
     override fun onItemClick(item: Sprite?, selectionManager: MultiSelectionManager?) {
         if (item is GroupSprite) {
             item.isCollapsed = !item.isCollapsed
-            adapter.notifyDataSetChanged()
+            refreshTree()
         } else {
             when (actionModeType) {
                 RENAME -> {
                     super.onItemClick(item, null)
                     return
                 }
-
                 NONE -> {
                     projectManager.currentSprite = item
                     val intent = Intent(requireContext(), SpriteActivity::class.java)
@@ -339,7 +350,6 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
                     )
                     startActivity(intent)
                 }
-
                 else -> super.onItemClick(item, selectionManager)
             }
         }
@@ -349,18 +359,77 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
         super.onItemLongClick(item, holder)
     }
 
+    private fun openGroupScripts(group: GroupSprite) {
+        projectManager.currentSprite = group
+        val intent = Intent(requireContext(), SpriteActivity::class.java)
+        intent.putExtra(SpriteActivity.EXTRA_FRAGMENT_POSITION, SpriteActivity.FRAGMENT_SCRIPTS)
+        startActivity(intent)
+    }
+
+    private fun runGroupScripts(group: GroupSprite, start: Boolean) {
+        val stageListener = StageActivity.stageListener
+        if (stageListener == null) {
+            ToastUtil.showError(activity, R.string.group_scripts_stage_required)
+            return
+        }
+        val stageSprites = stageListener.spritesFromStage
+        val stageGroup = stageSprites.filterIsInstance<GroupSprite>()
+            .firstOrNull { it.groupId == GroupHierarchy.getGroupId(group) }
+        if (stageGroup == null) {
+            ToastUtil.showError(activity, R.string.group_scripts_stage_required)
+            return
+        }
+        if (start) {
+            stageGroup.startSubtreeScripts(currentScene)
+        } else {
+            stageGroup.stopSubtreeScripts(currentScene)
+        }
+    }
+
     override fun onSettingsClick(item: Sprite?, view: View) {
-        val itemList = mutableListOf<Sprite?>()
-        itemList.add(item)
+        val itemList = mutableListOf<Sprite?>(item)
+        if (item is GroupSprite) {
+            val hiddenMenuOptionIds = mutableListOf<Int>(
+                R.id.new_group, R.id.project_options, R.id.new_scene, R.id.show_details,
+                R.id.edit, R.id.pin_to_home_screen, R.id.backpack, R.id.copy, R.id.from_local
+            )
+            val popupMenu = UiUtils.createSettingsPopUpMenu(
+                view, requireContext(), R.menu.menu_project_activity, hiddenMenuOptionIds.toIntArray()
+            )
+            popupMenu.setOnMenuItemClickListener { menuItem ->
+                when (menuItem.itemId) {
+                    R.id.delete -> deleteItems(itemList)
+                    R.id.rename -> showRenameDialog(item)
+                    R.id.group_add_subgroup -> showNewGroupDialog(item)
+                    R.id.group_add_object -> addFromLocalProject(item)
+                    R.id.group_edit_scripts -> openGroupScripts(item)
+                    R.id.group_run_scripts -> runGroupScripts(item, true)
+                    R.id.group_stop_scripts -> runGroupScripts(item, false)
+                    R.id.group_toggle_visibility -> {
+                        GroupHierarchy.setGroupVisible(currentScene, item, !item.isGroupVisible)
+                        refreshTree()
+                    }
+                    R.id.group_toggle_scoped_broadcasts -> {
+                        item.isScopedBroadcasts = !item.isScopedBroadcasts
+                        ToastUtil.showSuccess(
+                            requireContext(),
+                            if (item.isScopedBroadcasts) R.string.group_scoped_broadcasts_on
+                            else R.string.group_scoped_broadcasts_off
+                        )
+                    }
+                }
+                true
+            }
+            popupMenu.show()
+            return
+        }
+
         val hiddenMenuOptionIds = mutableListOf<Int>(
             R.id.new_group, R.id.project_options, R.id.new_scene, R.id.show_details, R.id.edit,
-            R.id.pin_to_home_screen
+            R.id.pin_to_home_screen, R.id.group_add_subgroup, R.id.group_add_object,
+            R.id.group_edit_scripts, R.id.group_run_scripts, R.id.group_stop_scripts,
+            R.id.group_toggle_visibility, R.id.group_toggle_scoped_broadcasts
         )
-        if (item is GroupSprite) {
-            hiddenMenuOptionIds.add(R.id.backpack)
-            hiddenMenuOptionIds.add(R.id.copy)
-            hiddenMenuOptionIds.add(R.id.from_local)
-        }
         val popupMenu = UiUtils.createSettingsPopUpMenu(
             view, requireContext(), R.menu.menu_project_activity, hiddenMenuOptionIds.toIntArray()
         )
@@ -374,10 +443,8 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
             }
             true
         }
-        if (item !is GroupSprite) {
-            popupMenu.menu.findItem(R.id.backpack).setTitle(R.string.pack)
-            popupMenu.menu.removeItem(R.id.from_local)
-        }
+        popupMenu.menu.findItem(R.id.backpack).setTitle(R.string.pack)
+        popupMenu.menu.removeItem(R.id.from_local)
         popupMenu.show()
     }
 

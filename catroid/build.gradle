@@ -31,14 +31,10 @@ buildscript {
         google()
         mavenCentral()
     }
-    dependencies {
-        classpath 'com.google.gms:google-services:4.3.10'
-    }
 }
 
 plugins {
     id "io.gitlab.arturbosch.detekt" version "1.23.7"
-    id 'com.google.devtools.ksp' version '2.0.21-1.0.25' apply true
     id 'checkstyle'
 }
 
@@ -63,9 +59,7 @@ ext {
     espressoVersion = '3.6.1'
     playServicesVersion = '18.1.1'
     cameraXVersion = '1.4.0'
-    room_version = "2.6.1"
     coroutines_version = '1.9.0'
-    work_manager_version = '2.9.1'
 }
 
 apply plugin: 'com.android.application'
@@ -93,17 +87,6 @@ ext.getProperty = { property, defaultValue ->
 
 ext.useAndroidLocales = { ->
     rootProject.hasProperty('useAndroidLocales') ? 'true' : 'false'
-}
-
-ext.copyGoogleServicesFile = { flavorName, flavorId ->
-    copy {
-        from "google-services-template.json"
-        rename { "google-services.json" }
-        into "src/$flavorName"
-        filter { line ->
-            line.replaceAll('@appId@', flavorId)
-        }
-    }
 }
 
 def defaultVersionCode = 105
@@ -170,6 +153,7 @@ android {
                                  appIcon: manifestAppIcon,
                                  intentFilterScheme: "https",
                                  intentFilterHost: "share.catrobat.org",
+                                 standaloneOrientation: "portrait",
                                  intentFilterPathPattern: "/.*/project/.*"]
 
         buildConfigField "String", "GIT_COMMIT_INFO", "\"${getGitCommitInfo()}\""
@@ -207,7 +191,7 @@ android {
         buildConfigField "boolean", "FEATURE_POCKETMUSIC_ENABLED", "true"
         buildConfigField "boolean", "FEATURE_RASPI_ENABLED", "true"
         buildConfigField "boolean", "FEATURE_MQTT_ENABLED", "true"
-        buildConfigField "boolean", "FEATURE_SCRATCH_CONVERTER_ENABLED", "true"
+        buildConfigField "boolean", "FEATURE_SCRATCH_CONVERTER_ENABLED", "false"
         buildConfigField "boolean", "FEATURE_USER_REPORTERS_ENABLED", "true"
         buildConfigField "boolean", "FEATURE_MULTIPLAYER_VARIABLES_ENABLED", "true"
         buildConfigField "boolean", "FEATURE_TESTBRICK_ENABLED", "true"
@@ -219,11 +203,6 @@ android {
         resValue "string", "SNACKBAR_HINTS_ENABLED", "false"
         resValue "string", "DEBUG_MODE", "false"
 
-        javaCompileOptions {
-            annotationProcessorOptions {
-                arguments += ["room.schemaLocation": "$projectDir/schemas".toString()]
-            }
-        }
     }
 
     testOptions {
@@ -350,8 +329,10 @@ android {
             if (!project.hasProperty('packageName')) {
                 applicationIdSuffix '.standalone'
             }
-            versionCode 1
-            versionName '1.0'
+            versionCode (project.findProperty('standaloneVersionCode') ?: 1) as int
+            versionName project.findProperty('standaloneVersionName') ?: '1.0'
+            manifestPlaceholders.standaloneOrientation =
+                    project.findProperty('standaloneOrientation') ?: 'portrait'
 
             buildConfigField "String", "START_PROJECT", "\"$projectId\""
             buildConfigField "String", "PROJECT_NAME", "\"$appName\""
@@ -381,9 +362,6 @@ android {
             }
         }
     }
-    productFlavors.configureEach { flavor ->
-        copyGoogleServicesFile(flavor.name, defaultConfig.applicationId + (flavor.applicationIdSuffix ?: ""))
-    }
 }
 
 configurations {
@@ -409,10 +387,6 @@ dependencies {
     implementation ('com.esotericsoftware:kryo:5.1.1')
     implementation 'id.zelory:compressor:2.1.1'
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
-    // WorkManager
-    implementation "androidx.work:work-runtime-ktx:$work_manager_version"
-    implementation "androidx.work:work-runtime:$work_manager_version"
-
     // Kotlin
     implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutines_version"
@@ -446,26 +420,13 @@ dependencies {
     implementation "io.insert-koin:koin-androidx-fragment:$koin_version"
     implementation "io.insert-koin:koin-androidx-scope:$koin_version"
 
-    // Retrofit
-    implementation 'com.squareup.retrofit2:retrofit:2.9.0'
-    // retrofit moshi converter
-    implementation 'com.squareup.retrofit2:converter-moshi:2.7.1'
-    // Moshi Kotlin support (reflection adapter for Kotlin data classes)
-    implementation 'com.squareup.moshi:moshi-kotlin:1.15.1'
-    // Glide (Images downloader)
-    implementation 'com.github.bumptech.glide:glide:4.11.0'
+    // OkHttp: only for user-programmed Web bricks (WebConnectionHolder)
+    implementation 'com.squareup.okhttp3:okhttp:3.14.9'
 
     // Lifecycle
     implementation "androidx.lifecycle:lifecycle-extensions:$lifecycle_version"
     implementation "androidx.lifecycle:lifecycle-livedata-ktx:$lifecycle_version"
     implementation "androidx.lifecycle:lifecycle-runtime-ktx:$lifecycle_version"
-
-    // Room
-    implementation("androidx.room:room-runtime:$room_version")
-    ksp("androidx.room:room-compiler:$room_version")
-
-    // Kotlin Extensions and Coroutines support for Room
-    implementation("androidx.room:room-ktx:$room_version")
 
     // Encrypted shared preferences
     implementation("androidx.security:security-crypto:1.0.0")
@@ -473,17 +434,12 @@ dependencies {
     // CAST
     implementation "com.google.android.gms:play-services-cast:17.0.0"
 
-    // Analytics
-    implementation "com.google.android.gms:play-services-analytics:$playServicesVersion"
-
     implementation 'com.google.guava:guava:28.2-android'
     implementation 'com.google.code.gson:gson:2.8.7'
 
     // MQTT
     implementation 'org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5'
 
-    implementation 'com.koushikdutta.async:androidasync:2.2.1'
-    implementation 'com.squareup.picasso:picasso:2.71828'
     implementation 'ar.com.hjg:pngj:2.1.0'
 
     implementation ('com.thoughtworks.xstream:xstream:1.4.21') {
@@ -529,8 +485,6 @@ dependencies {
     natives "com.badlogicgames.gdx:gdx-box2d-platform:$gdxVersion:natives-armeabi-v7a"
     natives "com.badlogicgames.gdx:gdx-box2d-platform:$gdxVersion:natives-arm64-v8a"
 
-    implementation "com.google.android.gms:play-services-auth:17.0.0"
-
     androidTestImplementation('tools.fastlane:screengrab:2.1.1') {
         // https://issuetracker.google.com/issues/123060356
         exclude group: 'com.android.support.test.uiautomator', module: 'uiautomator-v18'
@@ -551,10 +505,6 @@ dependencies {
     testImplementation 'org.reflections:reflections:0.9.11'
     testImplementation 'org.json:json:20190722'
 
-    // Retrofit testing
-    androidTestImplementation 'com.squareup.okhttp3:mockwebserver:3.14.9'
-    testImplementation 'com.squareup.okhttp3:mockwebserver:3.14.9'
-
     // Koin for Unit tests
     androidTestImplementation "io.insert-koin:koin-test:$koin_version"
 
@@ -572,9 +522,6 @@ dependencies {
 
     androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.2.0'
 
-    // Room Test helpers
-    testImplementation("androidx.room:room-testing:$room_version")
-    androidTestImplementation("androidx.room:room-testing:$room_version")
 }
 
 static def getGitCommitInfo() {
@@ -635,4 +582,3 @@ tasks.withType(KotlinCompile).configureEach {
     }
 }
 
-apply plugin: 'com.google.gms.google-services'

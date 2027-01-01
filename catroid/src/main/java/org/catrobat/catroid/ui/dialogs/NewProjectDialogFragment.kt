@@ -44,7 +44,6 @@ import org.catrobat.catroid.databinding.DialogNewProjectBinding
 import org.catrobat.catroid.merge.NewProjectNameTextWatcher
 import org.catrobat.catroid.ui.EdgeToEdge
 import org.catrobat.catroid.ui.ProjectActivity
-import org.catrobat.catroid.ui.recyclerview.dialog.ReplaceExistingProjectDialogFragment.projectExistsInDirectory
 import org.catrobat.catroid.ui.recyclerview.util.UniqueNameProvider
 import org.catrobat.catroid.ui.settingsfragments.SettingsFragment.isCastSharedPreferenceEnabled
 import org.catrobat.catroid.utils.ToastUtil
@@ -98,7 +97,7 @@ class NewProjectDialogFragment : DialogFragment() {
         }
 
         val uniqueNameProvider: UniqueNameProvider = object : UniqueNameProvider() {
-            override fun isUnique(newName: String) = !projectExistsInDirectory(newName)
+            override fun isUnique(newName: String) = !NewProjectNameTextWatcher.projectExistsInDirectory(newName)
         }
 
         binding.input.hint = getString(R.string.project_name_label)

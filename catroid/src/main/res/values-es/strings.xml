@@ -2071,4 +2071,19 @@
     <string formatted="false" name="face_train_name_missing">Ese nombre ya no está en la lista</string>
     <string formatted="false" name="face_train_not_saved">No se pudieron guardar los nombres</string>
     <string formatted="false" name="face_train_name_line_break">Un nombre no puede contener un salto de línea</string>
+    <string name="project_options_build_apk">Compilar APK (sin conexión)</string>
+    <string name="group_add_subgroup">Añadir subgrupo</string>
+    <string name="group_add_object">Añadir objeto desde proyecto local</string>
+    <string name="group_edit_scripts">Editar scripts del grupo</string>
+    <string name="group_run_scripts">Ejecutar scripts del grupo</string>
+    <string name="group_stop_scripts">Detener scripts del grupo</string>
+    <string name="group_toggle_visibility">Mostrar/ocultar grupo y descendientes</string>
+    <string name="group_visibility_toggle">Mostrar u ocultar los elementos del grupo</string>
+    <string name="group_toggle_scoped_broadcasts">Limitar mensajes del grupo a sus descendientes</string>
+    <string name="group_scoped_broadcasts_on">Los mensajes del grupo afectan solo a sus descendientes</string>
+    <string name="group_scoped_broadcasts_off">Los mensajes del grupo afectan a todos los objetos</string>
+    <string name="group_scripts_stage_required">Inicia el proyecto para ejecutar o detener scripts de grupos</string>
+    <string name="apk_builder_title">Constructor APK sin conexión</string>
+    <string name="apk_builder_progress_done">Compilación finalizada</string>
+    <string name="apk_builder_error_no_toolchain">No se encontraron herramientas de compilación Android en este dispositivo. Se guardó el paquete ligero del proyecto y el comando de compilación sin conexión.</string>
 </resources>

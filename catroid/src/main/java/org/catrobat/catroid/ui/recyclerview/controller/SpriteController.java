@@ -30,7 +30,9 @@ import org.catrobat.catroid.ProjectManager;
 import org.catrobat.catroid.common.LookData;
 import org.catrobat.catroid.common.NfcTagData;
 import org.catrobat.catroid.common.SoundInfo;
+import org.catrobat.catroid.content.GroupHierarchy;
 import org.catrobat.catroid.content.GroupItemSprite;
+import org.catrobat.catroid.content.GroupSprite;
 import org.catrobat.catroid.content.Project;
 import org.catrobat.catroid.content.Scene;
 import org.catrobat.catroid.content.Script;
@@ -45,6 +47,8 @@ import org.catrobat.catroid.ui.fragment.SpriteFactory;
 import org.catrobat.catroid.ui.recyclerview.util.UniqueNameProvider;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 public class SpriteController {
 
@@ -97,8 +101,39 @@ public class SpriteController {
 		if (spriteToCopy instanceof GroupItemSprite) {
 			((GroupItemSprite) sprite).setCollapsed(((GroupItemSprite) spriteToCopy).isCollapsed());
 		}
+		sprite.setParentGroupId(spriteToCopy.getParentGroupId());
 
 		return sprite;
+	}
+
+	/**
+	 * Deep-copies a subtree (group with nested groups/objects, or a single object),
+	 * assigning fresh group ids and parent links so copies never share identity.
+	 */
+	public List<Sprite> copySubtree(Sprite toCopy, Project destinationProject,
+			Scene sourceScene, Scene destinationScene) throws IOException {
+		List<Sprite> copies = new ArrayList<>();
+		Sprite copy = copy(toCopy, destinationProject, destinationScene);
+		if (toCopy instanceof GroupSprite) {
+			GroupSprite sourceGroup = (GroupSprite) toCopy;
+			GroupSprite copiedGroup = (GroupSprite) copy;
+			copiedGroup.setGroupId(GroupSprite.newGroupId());
+			copiedGroup.setGroupVisible(sourceGroup.isGroupVisible());
+			copiedGroup.setScopedBroadcasts(sourceGroup.isScopedBroadcasts());
+			copiedGroup.setCollapsed(sourceGroup.isCollapsed());
+			for (Sprite child : GroupHierarchy.getDirectChildren(sourceScene, sourceGroup)) {
+				List<Sprite> childCopies = copySubtree(child, destinationProject,
+						sourceScene, destinationScene);
+				if (!childCopies.isEmpty()) {
+					// Only the copied child's root is reparented below; deeper
+					// descendants keep pointing at their own copied subgroup.
+					childCopies.get(0).setParentGroupId(copiedGroup.getGroupId());
+					copies.addAll(childCopies);
+				}
+			}
+		}
+		copies.add(0, copy);
+		return copies;
 	}
 
 	public Sprite copyForCloneBrick(Sprite spriteToCopy) {
@@ -110,6 +145,7 @@ public class SpriteController {
 		ScriptController scriptController = new ScriptController();
 
 		sprite.isClone = true;
+		sprite.setParentGroupId(spriteToCopy.getParentGroupId());
 		sprite.setActionFactory(spriteToCopy.getActionFactory());
 
 		for (LookData look : spriteToCopy.getLookList()) {

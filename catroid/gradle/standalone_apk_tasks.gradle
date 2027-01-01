@@ -50,16 +50,26 @@ tasks.register('standalonePreparation') {
      * This is to ensure that the variables like the application name are
      * already present when the configuration step comes to the android extension.
      */
-    if (project.hasProperty('download')) {
+    if (project.hasProperty('download') || project.hasProperty('localProjectZip')) {
+        if (!project.hasProperty('suffix')) {
+            throw new GradleException('standalonePreparation requires -Psuffix=<projectSuffix>')
+        }
         project.ext.projectId = project['suffix']
         if (project.hasProperty('packageName')) {
             project.ext.appId = project['packageName']
         }
         project.ext.appId += '.' + project['suffix']
         project.ext.manifestAppIcon = '@drawable/icon'
-        project.ext.appZipFile = new File(makeAppsCache().absolutePath + '/' + project.ext.projectId + '.zip')
 
-        downloadIfNotExisting(new URL(project['download']), project.ext.appZipFile)
+        if (project.hasProperty('download')) {
+            project.ext.appZipFile = new File(makeAppsCache().absolutePath + '/' + project.ext.projectId + '.zip')
+            downloadIfNotExisting(new URL(project['download']), project.ext.appZipFile)
+        } else {
+            project.ext.appZipFile = file(project['localProjectZip'])
+            if (!project.ext.appZipFile.exists()) {
+                throw new GradleException("Local standalone project zip not found: ${project.ext.appZipFile.absolutePath}")
+            }
+        }
         determineProjectName(new ZipFile(project.ext.appZipFile))
     }
 
@@ -184,7 +194,7 @@ def copyScreenshotAsIcon(ZipFile appZipFile) {
 
 def loadScreenshotBytes(ZipFile zip) {
     def pngMagicNumber = [-119, 80, 78, 71, 13, 10, 26, 10]
-    def validNames = ['manual_screenshot.png', 'automatic_screenshot.png']
+    def validNames = ['icon.png', 'manual_screenshot.png', 'automatic_screenshot.png']
     def screenshots = zip.entries().grep { !it.directory }
                                    .grep { entry -> validNames.any { it == entry.name || entry.name.endsWith("/$it") } }
                                    .toSorted { validNames.indexOf(it.name) }

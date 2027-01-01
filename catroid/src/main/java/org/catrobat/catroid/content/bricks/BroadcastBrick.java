@@ -57,6 +57,6 @@ public class BroadcastBrick extends BroadcastMessageBrick {
 
 	@Override
 	public void addActionToSequence(Sprite sprite, ScriptSequenceAction sequence) {
-		sequence.addAction(sprite.getActionFactory().createBroadcastAction(broadcastMessage, false));
+		sequence.addAction(sprite.getActionFactory().createBroadcastAction(sprite, broadcastMessage, false));
 	}
 }

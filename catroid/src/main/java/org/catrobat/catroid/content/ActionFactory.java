@@ -249,9 +249,21 @@ public class ActionFactory extends Actions {
 	}
 
 	public EventAction createBroadcastAction(String broadcastMessage, boolean wait) {
+		return createBroadcastAction(null, broadcastMessage, wait);
+	}
+
+	/**
+	 * When a programmable group has scoped broadcasts enabled, messages sent by its
+	 * scripts only reach its own descendants (and their clones), avoiding conflicts
+	 * between independent groups such as multiple camera systems or menus.
+	 */
+	public EventAction createBroadcastAction(Sprite sprite, String broadcastMessage, boolean wait) {
 		BroadcastAction action = action(BroadcastAction.class);
 		action.setBroadcastMessage(broadcastMessage);
 		action.setWait(wait);
+		if (sprite instanceof GroupSprite && ((GroupSprite) sprite).isScopedBroadcasts()) {
+			action.setScopeGroupId(GroupHierarchy.getGroupId((GroupSprite) sprite));
+		}
 		return action;
 	}
 

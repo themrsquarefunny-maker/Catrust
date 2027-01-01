@@ -24,9 +24,19 @@
 package org.catrobat.catroid.content.actions
 
 import org.catrobat.catroid.ProjectManager
+import org.catrobat.catroid.content.GroupHierarchy
 import org.catrobat.catroid.content.Sprite
 
 abstract class MultiSpriteEventAction : EventAction() {
-    override val receivingSprites: List<Sprite> =
-        ProjectManager.getInstance().currentProject.spriteListWithClones
+    /** When set, events are delivered only to this group's subtree (including clones). */
+    var scopeGroupId: String? = null
+
+    override val receivingSprites: List<Sprite>
+        get() {
+            val projectManager = ProjectManager.getInstance()
+            val allSprites = projectManager.currentProject.spriteListWithClones
+            val scope = scopeGroupId ?: return allSprites
+            val scene = projectManager.currentlyEditedScene ?: return emptyList()
+            return allSprites.filter { GroupHierarchy.isInGroup(scene, it, scope) }
+        }
 }

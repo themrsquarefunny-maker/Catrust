@@ -90,10 +90,8 @@ class ProjectActivity : BaseCastActivity() {
         const val FRAGMENT_SPRITES = 1
 
         const val SPRITE_POCKET_PAINT = 0
-        const val SPRITE_LIBRARY = 1
         const val SPRITE_FILE = 2
         const val SPRITE_CAMERA = 3
-        const val SPRITE_OBJECT = 4
         const val SPRITE_FROM_LOCAL = 5
     }
 
@@ -124,6 +122,9 @@ class ProjectActivity : BaseCastActivity() {
             buttonAdd.setOnClickListener {
                 handleAddButton()
             }
+            buttonAddGroup.setOnClickListener {
+                handleAddGroupButton()
+            }
             buttonPlay.setOnClickListener {
                 handlePlayButton()
             }
@@ -145,6 +146,9 @@ class ProjectActivity : BaseCastActivity() {
             else -> throw IllegalArgumentException("Invalid fragmentPosition in Activity.")
         }
         fragmentTransaction.commit()
+        binding.bottomBar.buttonAddGroup.visibility =
+            if (fragmentPosition == FRAGMENT_SPRITES) android.view.View.VISIBLE
+            else android.view.View.GONE
     }
 
     private val currentFragment: Fragment?
@@ -308,14 +312,6 @@ class ProjectActivity : BaseCastActivity() {
                 addSpriteFromUri(uri)
             }
 
-            SPRITE_LIBRARY -> getMediaFilePaths(data!!).forEach { path ->
-                addSpriteFromUri(Uri.fromFile(File(path)))
-            }
-
-            SPRITE_OBJECT -> getMediaFilePaths(data!!).forEach { path ->
-                addObjectFromUri(Uri.fromFile(File(path)))
-            }
-
             SPRITE_FILE -> {
                 uri = data?.data
                 addSpriteFromUri(uri, Constants.JPEG_IMAGE_EXTENSION)
@@ -346,13 +342,6 @@ class ProjectActivity : BaseCastActivity() {
                 addObjectFromUri(uri)
             }
         }
-    }
-
-    private fun getMediaFilePaths(data: Intent): List<String> {
-        val paths = data.getStringArrayListExtra(WebViewActivity.MEDIA_FILE_PATHS)
-        if (!paths.isNullOrEmpty()) return paths
-        val single = data.getStringExtra(WebViewActivity.MEDIA_FILE_PATH)
-        return if (single != null) listOf(single) else emptyList()
     }
 
     private fun addSpriteFromUri(uri: Uri?, imageExtension: String = DEFAULT_IMAGE_EXTENSION) {
@@ -414,6 +403,13 @@ class ProjectActivity : BaseCastActivity() {
         ).show(supportFragmentManager, NewSpriteDialogFragment.TAG)
     }
 
+    private fun handleAddGroupButton() {
+        val fragment = currentFragment
+        if (fragment is org.catrobat.catroid.ui.recyclerview.fragment.SpriteListFragment) {
+            fragment.showNewGroupDialog()
+        }
+    }
+
     private fun handleAddButton() {
         if (currentFragment is SceneListFragment) {
             handleAddSceneButton()
@@ -459,13 +455,6 @@ class ProjectActivity : BaseCastActivity() {
             ImportFromPocketPaintLauncher(this).startActivityForResult(SPRITE_POCKET_PAINT)
             alertDialog.dismiss()
         }
-        dialogNewActorBinding.dialogNewLookMediaLibrary.setOnClickListener {
-            ImportFormMediaLibraryLauncher(
-                this, FlavoredConstants.CATROBAT_CONTENT_LOOKS_URL
-            ).startActivityForResult(SPRITE_LIBRARY)
-            alertDialog.dismiss()
-        }
-
         dialogNewActorBinding.dialogNewLookGallery.setOnClickListener {
             ImportFromFileLauncher(
                 this, "image/*", getString(R.string.select_look_from_gallery)

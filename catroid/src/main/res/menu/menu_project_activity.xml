@@ -58,6 +58,41 @@
         app:showAsAction="never"
         android:icon="@drawable/ic_placeholder"/>
     <item
+        android:id="@+id/group_add_subgroup"
+        android:title="@string/group_add_subgroup"
+        app:showAsAction="never"
+        android:icon="@drawable/ic_placeholder"/>
+    <item
+        android:id="@+id/group_add_object"
+        android:title="@string/group_add_object"
+        app:showAsAction="never"
+        android:icon="@drawable/ic_plus"/>
+    <item
+        android:id="@+id/group_edit_scripts"
+        android:title="@string/group_edit_scripts"
+        app:showAsAction="never"
+        android:icon="@drawable/ic_edit"/>
+    <item
+        android:id="@+id/group_run_scripts"
+        android:title="@string/group_run_scripts"
+        app:showAsAction="never"
+        android:icon="@drawable/ic_play"/>
+    <item
+        android:id="@+id/group_stop_scripts"
+        android:title="@string/group_stop_scripts"
+        app:showAsAction="never"
+        android:icon="@drawable/ic_stop"/>
+    <item
+        android:id="@+id/group_toggle_visibility"
+        android:title="@string/group_toggle_visibility"
+        app:showAsAction="never"
+        android:icon="@drawable/ic_eye"/>
+    <item
+        android:id="@+id/group_toggle_scoped_broadcasts"
+        android:title="@string/group_toggle_scoped_broadcasts"
+        app:showAsAction="never"
+        android:icon="@drawable/ic_placeholder"/>
+    <item
         android:id="@+id/new_scene"
         android:title="@string/new_scene"
         app:showAsAction="never"

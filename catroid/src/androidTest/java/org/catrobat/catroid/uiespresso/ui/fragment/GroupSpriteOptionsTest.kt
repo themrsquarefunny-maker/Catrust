@@ -106,6 +106,15 @@ class GroupSpriteOptionsTest {
         onView(withText(R.string.rename))
             .check(matches(isDisplayed()))
 
+        onView(withText(R.string.group_add_subgroup))
+            .check(matches(isDisplayed()))
+
+        onView(withText(R.string.group_edit_scripts))
+            .check(matches(isDisplayed()))
+
+        onView(withText(R.string.group_toggle_visibility))
+            .check(matches(isDisplayed()))
+
         onView(withText(R.string.backpack))
             .check(doesNotExist())
 

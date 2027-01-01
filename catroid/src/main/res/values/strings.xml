@@ -2445,4 +2445,41 @@ needs read and write access to it. You can always change permissions through you
     <string formatted="false" name="face_train_name_missing">That name is no longer in the list</string>
     <string formatted="false" name="face_train_not_saved">The names could not be saved</string>
     <string formatted="false" name="face_train_name_line_break">A name can\'t contain a line break</string>
+    <string name="project_options_build_apk">Build APK (offline)</string>
+    <string name="group_add_subgroup">Add subgroup</string>
+    <string name="group_add_object">Add object from local project</string>
+    <string name="group_edit_scripts">Edit group scripts</string>
+    <string name="group_run_scripts">Run group scripts</string>
+    <string name="group_stop_scripts">Stop group scripts</string>
+    <string name="group_toggle_visibility">Show/hide group and descendants</string>
+    <string name="group_visibility_toggle">Show or hide group descendants</string>
+    <string name="group_toggle_scoped_broadcasts">Scope group broadcasts to descendants</string>
+    <string name="group_scoped_broadcasts_on">Group broadcasts now reach only its descendants</string>
+    <string name="group_scoped_broadcasts_off">Group broadcasts now reach all objects</string>
+    <string name="group_scripts_stage_required">Start the project to run or stop group scripts</string>
+    <string name="apk_builder_title">Offline APK Builder</string>
+    <string name="apk_builder_app_name">Application name</string>
+    <string name="apk_builder_package_name">Application ID (package)</string>
+    <string name="apk_builder_version_name">Version name</string>
+    <string name="apk_builder_version_code">Version code</string>
+    <string name="apk_builder_orientation">Orientation</string>
+    <string name="apk_builder_choose_icon">Choose icon (local image)</string>
+    <string name="apk_builder_build">Prepare offline APK build package</string>
+    <string name="apk_builder_export_package">Export lightweight project package</string>
+    <string name="apk_builder_progress_preparing">Preparing project resources…</string>
+    <string name="apk_builder_progress_compiling">Compiling APK locally…</string>
+    <string name="apk_builder_progress_done">Build finished</string>
+    <string name="apk_builder_result_path">Saved to: %1$s</string>
+    <string name="apk_builder_error_invalid_name">Invalid application name</string>
+    <string name="apk_builder_error_invalid_package">Invalid application ID (use letters, digits and dots)</string>
+    <string name="apk_builder_error_no_toolchain">Local Android build tools not found on this device. The lightweight project package and an offline build command were saved instead; compile it with Android SDK on a computer without network access.</string>
+    <string name="apk_builder_saved">Package saved to %1$s</string>
+    <string name="apk_builder_build_command">Offline build command: %1$s</string>
+    <string name="apk_builder_packaging">Packaging only referenced project resources…</string>
+    <string name="apk_builder_local_limit">Local build tools are present in the app sandbox, but Android does not allow this process to run a full Gradle/AAPT build or sign a standalone runtime APK. The lightweight project package was saved with the exact offline build command in standalone-build.json and README-OFFLINE-BUILD.txt.</string>
+    <string-array name="apk_builder_orientations">
+        <item>portrait</item>
+        <item>landscape</item>
+        <item>sensor</item>
+    </string-array>
 </resources>

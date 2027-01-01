@@ -233,22 +233,18 @@ public class Scene implements Nameable, Serializable {
 	}
 
 	public void checkForInvisibleSprites() {
-		for (Sprite sprite : spriteList) {
-			if (sprite instanceof GroupItemSprite && isInvisibleSprite(spriteList.indexOf(sprite))) {
+		// A hierarchical GroupItemSprite is valid as long as it has a parent group
+		// (by id or by legacy position). Only orphaned group items become plain sprites.
+		for (Sprite sprite : new ArrayList<>(spriteList)) {
+			if (sprite instanceof GroupItemSprite
+					&& GroupHierarchy.findParentGroup(this, sprite) == null) {
 				sprite.setConvertToSprite(true);
 				Sprite convertedSprite = sprite.convert();
-				spriteList.set(spriteList.indexOf(sprite), convertedSprite);
+				int index = spriteList.indexOf(sprite);
+				if (index >= 0) {
+					spriteList.set(index, convertedSprite);
+				}
 			}
 		}
-	}
-
-	private boolean isInvisibleSprite(int index) {
-		for (int spriteIndex = index - 1; spriteIndex > 0; spriteIndex--) {
-			Sprite currentSprite = spriteList.get(spriteIndex);
-			if (!(currentSprite instanceof GroupItemSprite)) {
-				return !(currentSprite instanceof GroupSprite);
-			}
-		}
-		return true;
 	}
 }

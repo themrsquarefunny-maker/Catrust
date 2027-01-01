@@ -31,8 +31,6 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageManager.NameNotFoundException;
 import android.content.res.AssetManager;
-import android.net.ConnectivityManager;
-import android.net.NetworkInfo;
 import android.os.Bundle;
 import android.preference.PreferenceManager;
 import android.util.Log;
@@ -40,22 +38,17 @@ import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 
-import com.google.common.base.Splitter;
 import com.huawei.hms.mlsdk.asr.MLAsrConstants;
 
 import org.catrobat.catroid.ProjectManager;
 import org.catrobat.catroid.R;
 import org.catrobat.catroid.common.Constants;
 import org.catrobat.catroid.common.DefaultProjectHandler;
-import org.catrobat.catroid.common.ScratchProgramData;
 import org.catrobat.catroid.content.Project;
 import org.catrobat.catroid.content.XmlHeader;
 import org.catrobat.catroid.formulaeditor.SensorHandler;
 import org.catrobat.catroid.io.StorageOperations;
 import org.catrobat.catroid.io.XstreamSerializer;
-import org.catrobat.catroid.transfers.GoogleLoginHandler;
-import org.catrobat.catroid.ui.WebViewActivity;
-import org.catrobat.catroid.web.WebConnectionException;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -66,7 +59,6 @@ import java.io.InputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -75,9 +67,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.exifinterface.media.ExifInterface;
-import kotlin.Lazy;
 import okhttp3.Response;
 
 import static android.speech.RecognizerIntent.ACTION_GET_LANGUAGE_DETAILS;
@@ -110,13 +100,10 @@ public final class Utils {
 	}
 
 	public static boolean isNetworkAvailable(Context context) {
-		ConnectivityManager connectivityManager = (ConnectivityManager) context
-				.getSystemService(Context.CONNECTIVITY_SERVICE);
-		NetworkInfo activeNetworkInfo = null;
-		if (connectivityManager != null) {
-			activeNetworkInfo = connectivityManager.getActiveNetworkInfo();
-		}
-		return activeNetworkInfo != null && activeNetworkInfo.isConnected();
+		// ACCESS_NETWORK_STATE is intentionally not requested in the offline build.
+		// Assume connectivity so optional user-programmed network bricks can attempt
+		// their operation and report their own errors when offline.
+		return true;
 	}
 
 	public static boolean checkIsNetworkAvailableAndShowErrorMessage(Context context) {
@@ -125,10 +112,6 @@ public final class Utils {
 			ToastUtil.showError(context, R.string.error_internet_connection);
 		}
 		return networkAvailable;
-	}
-
-	public static boolean checkForNetworkError(WebConnectionException exception) {
-		return exception != null && exception.getStatusCode() == WebConnectionException.ERROR_NETWORK;
 	}
 
 	public static String generateRemixUrlsStringForMergedProgram(XmlHeader headerOfFirstProgram, XmlHeader headerOfSecondProgram) {
@@ -235,51 +218,6 @@ public final class Utils {
 			}
 		}
 		return null;
-	}
-
-	public static Date getScratchSecondReleasePublishedDate() {
-		final Calendar calendar = Calendar.getInstance();
-		calendar.set(Calendar.YEAR, Constants.SCRATCH_SECOND_RELEASE_PUBLISHED_DATE_YEAR);
-		calendar.set(Calendar.MONTH, Constants.SCRATCH_SECOND_RELEASE_PUBLISHED_DATE_MONTH);
-		calendar.set(Calendar.DAY_OF_MONTH, Constants.SCRATCH_SECOND_RELEASE_PUBLISHED_DATE_DAY);
-		return calendar.getTime();
-	}
-
-	public static boolean isDeprecatedScratchProgram(final ScratchProgramData programData) {
-		// NOTE: ignoring old Scratch 1.x programs -> converter only supports version 2.x and later
-		//       Scratch 1.x programs are created before May 9, 2013 (see: https://wiki.scratch.mit.edu/wiki/Scratch_2.0)
-		final Date releasePublishedDate = getScratchSecondReleasePublishedDate();
-		if (programData.getModifiedDate() != null && programData.getModifiedDate().before(releasePublishedDate)) {
-			return true;
-		} else {
-			return programData.getCreatedDate() != null && programData.getCreatedDate().before(releasePublishedDate);
-		}
-	}
-
-	public static long extractScratchJobIDFromURL(final String url) {
-		if (!url.startsWith(Constants.SCRATCH_CONVERTER_BASE_URL)) {
-			return Constants.INVALID_SCRATCH_PROGRAM_ID;
-		}
-
-		final String query = url.split("\\?")[1];
-		final String jobIDString = Splitter.on('&').trimResults().withKeyValueSeparator("=").split(query).get("job_id");
-		if (jobIDString == null) {
-			return Constants.INVALID_SCRATCH_PROGRAM_ID;
-		}
-
-		final long jobID = Long.parseLong(jobIDString);
-		return jobID > 0 ? jobID : Constants.INVALID_SCRATCH_PROGRAM_ID;
-	}
-
-	public static String changeSizeOfScratchImageURL(final String url, int newHeight) {
-		// example: https://cdn2.scratch.mit.edu/get_image/project/10205819_480x360.png
-		//    ->    https://cdn2.scratch.mit.edu/get_image/project/10205819_240x180.png
-		final int width = Constants.SCRATCH_IMAGE_DEFAULT_WIDTH;
-		final int height = Constants.SCRATCH_IMAGE_DEFAULT_HEIGHT;
-		final int newWidth = Math.round(((float) width) / ((float) height) * newHeight);
-
-		return url.replace(width + "x", Integer.toString(newWidth) + "x")
-				.replace("x" + height, "x" + Integer.toString(newHeight));
 	}
 
 	public static String sanitizeFileName(String fileName) {
@@ -468,42 +406,6 @@ public final class Utils {
 				return TRANSLATION_PLURAL_OTHER_INTEGER;
 			}
 		}
-	}
-
-	public static void invalidateLoginTokenIfUserRestricted(Context context) {
-		SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context);
-		if (sharedPreferences.getBoolean(Constants.RESTRICTED_USER, false)) {
-			logoutUser(context);
-			ToastUtil.showSuccess(context, R.string.logout_successful);
-		}
-	}
-
-	public static void logoutUser(Context context) {
-		// Clear JWT tokens
-		Lazy<org.catrobat.catroid.web.JwtTokenStore> tokenStoreLazy =
-				org.koin.java.KoinJavaComponent.inject(org.catrobat.catroid.web.JwtTokenStore.class);
-		tokenStoreLazy.getValue().clearTokens();
-
-		// Sign out of Google
-		if (context instanceof AppCompatActivity) {
-			GoogleLoginHandler googleLoginHandler = new GoogleLoginHandler((AppCompatActivity) context);
-			googleLoginHandler.getGoogleSignInClient().signOut();
-		}
-
-		// Clear old tokens from SharedPreferences (migration cleanup)
-		SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context);
-		sharedPreferences.edit()
-				.remove(Constants.TOKEN)
-				.remove(Constants.USERNAME)
-				.remove(Constants.GOOGLE_EXCHANGE_CODE)
-				.remove(Constants.GOOGLE_EMAIL)
-				.remove(Constants.GOOGLE_USERNAME)
-				.remove(Constants.GOOGLE_ID)
-				.remove(Constants.GOOGLE_LOCALE)
-				.remove(Constants.GOOGLE_ID_TOKEN)
-				.apply();
-
-		WebViewActivity.clearCookies();
 	}
 
 	public static int setBit(int number, int index, int value) {

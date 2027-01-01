@@ -82,7 +82,8 @@ import androidx.annotation.NonNull;
 		"nfcTagList",
 		"userVariables",
 		"userLists",
-		"userDefinedBrickList"
+		"userDefinedBrickList",
+		"parentGroupId"
 })
 
 public class Sprite implements Nameable, Serializable {
@@ -111,7 +112,9 @@ public class Sprite implements Nameable, Serializable {
 	private List<UserVariable> userVariables = new ArrayList<>();
 	private List<UserList> userLists = new ArrayList<>();
 	private List<Brick> userDefinedBrickList = new ArrayList<>();
+	private String parentGroupId;
 
+	private transient boolean hiddenByGroup = false;
 	private transient ActionFactory actionFactory = new ActionFactory();
 
 	public transient boolean isClone = false;
@@ -484,6 +487,8 @@ public class Sprite implements Nameable, Serializable {
 		convertedSprite.userVariables = userVariables;
 		convertedSprite.userLists = userLists;
 		convertedSprite.userDefinedBrickList = userDefinedBrickList;
+		convertedSprite.parentGroupId = parentGroupId;
+		convertedSprite.hiddenByGroup = hiddenByGroup;
 
 		return convertedSprite;
 	}
@@ -494,6 +499,22 @@ public class Sprite implements Nameable, Serializable {
 			script.run(this, sequence);
 		}
 		return sequence;
+	}
+
+	public String getParentGroupId() {
+		return parentGroupId;
+	}
+
+	public void setParentGroupId(String parentGroupId) {
+		this.parentGroupId = parentGroupId;
+	}
+
+	public boolean isHiddenByGroup() {
+		return hiddenByGroup;
+	}
+
+	public void setHiddenByGroup(boolean hiddenByGroup) {
+		this.hiddenByGroup = hiddenByGroup;
 	}
 
 	public String getName() {
@@ -787,6 +808,8 @@ public class Sprite implements Nameable, Serializable {
 		sprite.look.copyTo(this.look);
 		this.myOriginal = sprite;
 		this.name = sprite.getName();
+		this.parentGroupId = sprite.parentGroupId;
+		this.hiddenByGroup = sprite.hiddenByGroup;
 	}
 
 	private void copyLooksAndSounds(Sprite sprite, Scene destinationScene,
