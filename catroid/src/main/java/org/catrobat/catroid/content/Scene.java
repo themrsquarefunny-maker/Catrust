@@ -240,7 +240,16 @@ public class Scene implements Nameable, Serializable {
 					&& GroupHierarchy.findParentGroup(this, sprite) == null) {
 				sprite.setConvertToSprite(true);
 				Sprite convertedSprite = sprite.convert();
-				int index = spriteList.indexOf(sprite);
+				int index = -1;
+				for (int i = 0; i < spriteList.size(); i++) {
+					if (spriteList.get(i) == sprite) {
+						index = i;
+						break;
+					}
+				}
+				if (index < 0) {
+					index = spriteList.indexOf(sprite);
+				}
 				if (index >= 0) {
 					spriteList.set(index, convertedSprite);
 				}

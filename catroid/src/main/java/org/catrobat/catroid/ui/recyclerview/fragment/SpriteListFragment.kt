@@ -83,6 +83,7 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
         override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
             super.onSelectedChanged(viewHolder, actionState)
             if (actionState == ItemTouchHelper.ACTION_STATE_IDLE) {
+                (adapter as? MultiViewSpriteAdapter)?.applyPendingDragReparent()
                 refreshTree()
             }
         }
@@ -300,8 +301,22 @@ class SpriteListFragment : RecyclerViewFragment<Sprite?>() {
             val group = currentSprite as GroupSprite
             val imported = importProjectHelper.addObjectDataToNewSprite(null)
             if (imported != null) {
+                // Scene.addSprite silently ignores a sprite whose name
+                // already exists (Sprite.equals compares names only), which
+                // made "add object to group" lose the imported object.
+                var uniqueName = imported.name
+                var suffix = 1
+                val existingNames = currentScene.spriteList.map { it.name }.toSet()
+                while (uniqueName in existingNames) {
+                    suffix++
+                    uniqueName = "${imported.name} $suffix"
+                }
+                if (uniqueName != imported.name) {
+                    imported.rename(uniqueName)
+                }
                 currentScene.addSprite(imported)
                 GroupHierarchy.reparent(currentScene, imported, group)
+                group.setCollapsed(false)
             }
             currentSprite = null
             refreshTree()

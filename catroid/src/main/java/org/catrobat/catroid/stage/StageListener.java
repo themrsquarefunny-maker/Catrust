@@ -327,6 +327,7 @@ public class StageListener implements ApplicationListener {
 		copy.look.createBrightnessContrastHueShader();
 		addCloneActorToStage(stage, stage.getRoot(), cloneMe.look, copy.look);
 		sprites.add(copy);
+		GroupHierarchy.applyVisibility(scene, sprites);
 		if (!copy.getLookList().isEmpty()) {
 			int currentLookDataIndex = cloneMe.getLookList().indexOf(cloneMe.look.getLookData());
 			copy.look.setLookData(copy.getLookList().get(currentLookDataIndex));

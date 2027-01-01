@@ -269,15 +269,46 @@ public final class GroupHierarchy {
 		refreshStageVisibility(scene);
 	}
 
-	/** Moves a sprite (object or subgroup) under a new parent group, or to root if null. */
-	public static void reparent(Scene scene, Sprite sprite, GroupSprite newParent) {
+	/**
+	 * Resolves the sprite instance that is actually contained in the scene list.
+	 * Callers may hold a stale reference (e.g. the pre-convert object after a
+	 * Sprite.convert() replacement); identity is preferred, then Sprite's
+	 * name-based equality as fallback.
+	 */
+	public static Sprite resolveInScene(Scene scene, Sprite sprite) {
+		if (scene == null || sprite == null) {
+			return sprite;
+		}
+		for (Sprite candidate : scene.getSpriteList()) {
+			if (candidate == sprite) {
+				return candidate;
+			}
+		}
+		for (Sprite candidate : scene.getSpriteList()) {
+			if (candidate.equals(sprite)) {
+				return candidate;
+			}
+		}
+		return sprite;
+	}
+
+	/**
+	 * Moves a sprite (object or subgroup) under a new parent group, or to root if null.
+	 * Returns the sprite instance now contained in the scene (may be a converted
+	 * replacement); callers must use the return value instead of stale references.
+	 */
+	public static Sprite reparent(Scene scene, Sprite sprite, GroupSprite newParent) {
+		if (scene == null || scene.getSpriteList().isEmpty()) {
+			return sprite;
+		}
+		sprite = resolveInScene(scene, sprite);
 		if (sprite == null || sprite == scene.getBackgroundSprite()) {
-			return;
+			return sprite;
 		}
 		if (newParent != null) {
 			if (newParent == sprite || (sprite instanceof GroupSprite
 					&& getDescendants(scene, (GroupSprite) sprite).contains(newParent))) {
-				return;
+				return sprite;
 			}
 			getGroupId(newParent);
 			if (!(sprite instanceof GroupSprite) && !(sprite instanceof GroupItemSprite)) {
@@ -301,6 +332,7 @@ public final class GroupHierarchy {
 		sprite.setParentGroupId(newParent == null ? null : getGroupId(newParent));
 		reorderHierarchy(scene);
 		refreshStageVisibility(scene);
+		return sprite;
 	}
 
 	/** Deletes a group without deleting its contents, lifting children one level. */
@@ -360,6 +392,70 @@ public final class GroupHierarchy {
 		if (node instanceof GroupSprite) {
 			for (Sprite child : getDirectChildren(all, (GroupSprite) node)) {
 				appendSubtree(all, child, ordered, visited);
+			}
+		}
+	}
+
+	/**
+	 * Reorders siblings inside the flat scene list to match the order currently
+	 * shown in the tree UI. Sprites hidden inside collapsed groups are not in
+	 * visualItems; they keep their relative scene order after visible siblings.
+	 */
+	public static void applyVisualOrder(Scene scene, List<Sprite> visualItems) {
+		if (scene == null || visualItems == null || scene.getSpriteList().isEmpty()) {
+			return;
+		}
+		List<Sprite> all = scene.getSpriteList();
+		Sprite background = all.get(0);
+		java.util.Map<Sprite, Integer> visualIndex = new java.util.IdentityHashMap<>();
+		for (int i = 0; i < visualItems.size(); i++) {
+			visualIndex.put(visualItems.get(i), i);
+		}
+		List<Sprite> ordered = new ArrayList<>();
+		Set<Sprite> visited = new HashSet<>();
+		ordered.add(background);
+		visited.add(background);
+		for (Sprite root : sortedChildren(all, null, visualIndex)) {
+			appendSubtreeInVisualOrder(all, root, ordered, visited, visualIndex);
+		}
+		for (Sprite leftover : all) {
+			if (!visited.contains(leftover)) {
+				appendSubtreeInVisualOrder(all, leftover, ordered, visited, visualIndex);
+			}
+		}
+		all.clear();
+		all.addAll(ordered);
+	}
+
+	private static List<Sprite> sortedChildren(List<Sprite> all, GroupSprite parent,
+			java.util.Map<Sprite, Integer> visualIndex) {
+		List<Sprite> children = new ArrayList<>();
+		if (parent == null) {
+			for (Sprite candidate : all) {
+				if (candidate != all.get(0) && findParentGroup(all, candidate) == null) {
+					children.add(candidate);
+				}
+			}
+		} else {
+			children.addAll(getDirectChildren(all, parent));
+		}
+		children.sort((a, b) -> {
+			int ia = visualIndex.getOrDefault(a, Integer.MAX_VALUE);
+			int ib = visualIndex.getOrDefault(b, Integer.MAX_VALUE);
+			return Integer.compare(ia, ib);
+		});
+		return children;
+	}
+
+	private static void appendSubtreeInVisualOrder(List<Sprite> all, Sprite node, List<Sprite> ordered,
+			Set<Sprite> visited, java.util.Map<Sprite, Integer> visualIndex) {
+		if (node == null || !visited.add(node)) {
+			return;
+		}
+		ordered.add(node);
+		if (node instanceof GroupSprite) {
+			for (Sprite child : sortedChildren(all, (GroupSprite) node, visualIndex)) {
+				appendSubtreeInVisualOrder(all, child, ordered, visited, visualIndex);
 			}
 		}
 	}

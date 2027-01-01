@@ -474,19 +474,20 @@ public class Sprite implements Nameable, Serializable {
 
 		convertedSprite.look = new Look(convertedSprite);
 		convertedSprite.look.setLookData(look.getLookData());
+		look.copyTo(convertedSprite.look);
 
 		convertedSprite.penConfiguration = penConfiguration;
 		convertedSprite.plot = plot;
 		convertedSprite.runningStitch = runningStitch;
 
-		convertedSprite.lookList = lookList;
-		convertedSprite.soundList = soundList;
-		convertedSprite.nfcTagList = nfcTagList;
-		convertedSprite.scriptList = scriptList;
+		convertedSprite.lookList = new java.util.ArrayList<>(lookList);
+		convertedSprite.soundList = new java.util.ArrayList<>(soundList);
+		convertedSprite.nfcTagList = new java.util.ArrayList<>(nfcTagList);
+		convertedSprite.scriptList = new java.util.ArrayList<>(scriptList);
 
-		convertedSprite.userVariables = userVariables;
-		convertedSprite.userLists = userLists;
-		convertedSprite.userDefinedBrickList = userDefinedBrickList;
+		convertedSprite.userVariables = new java.util.ArrayList<>(userVariables);
+		convertedSprite.userLists = new java.util.ArrayList<>(userLists);
+		convertedSprite.userDefinedBrickList = new java.util.ArrayList<>(userDefinedBrickList);
 		convertedSprite.parentGroupId = parentGroupId;
 		convertedSprite.hiddenByGroup = hiddenByGroup;
 

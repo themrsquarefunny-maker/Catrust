@@ -56,12 +56,12 @@
         android:id="@+id/new_group"
         android:title="@string/new_group"
         app:showAsAction="never"
-        android:icon="@drawable/ic_placeholder"/>
+        android:icon="@drawable/ic_group"/>
     <item
         android:id="@+id/group_add_subgroup"
         android:title="@string/group_add_subgroup"
         app:showAsAction="never"
-        android:icon="@drawable/ic_placeholder"/>
+        android:icon="@drawable/ic_group"/>
     <item
         android:id="@+id/group_add_object"
         android:title="@string/group_add_object"
@@ -91,17 +91,17 @@
         android:id="@+id/group_toggle_scoped_broadcasts"
         android:title="@string/group_toggle_scoped_broadcasts"
         app:showAsAction="never"
-        android:icon="@drawable/ic_placeholder"/>
+        android:icon="@drawable/ic_broadcast_message"/>
     <item
         android:id="@+id/new_scene"
         android:title="@string/new_scene"
         app:showAsAction="never"
-        android:icon="@drawable/ic_placeholder" />
+        android:icon="@drawable/ic_scene" />
     <item
         android:id="@+id/show_details"
         android:title="@string/show_details"
         app:showAsAction="never"
-        android:icon="@drawable/ic_placeholder" />
+        android:icon="@drawable/ic_info" />
     <item
         android:id="@+id/project_options"
         android:title="@string/project_options"

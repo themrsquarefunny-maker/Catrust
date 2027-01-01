@@ -2084,6 +2084,57 @@
     <string name="group_scoped_broadcasts_off">Los mensajes del grupo afectan a todos los objetos</string>
     <string name="group_scripts_stage_required">Inicia el proyecto para ejecutar o detener scripts de grupos</string>
     <string name="apk_builder_title">Constructor APK sin conexión</string>
-    <string name="apk_builder_progress_done">Compilación finalizada</string>
-    <string name="apk_builder_error_no_toolchain">No se encontraron herramientas de compilación Android en este dispositivo. Se guardó el paquete ligero del proyecto y el comando de compilación sin conexión.</string>
+    <string name="apk_builder_app_name">Nombre de la aplicación</string>
+    <string name="apk_builder_package_name">ID de la aplicación (paquete)</string>
+    <string name="apk_builder_version_name">Nombre de la versión</string>
+    <string name="apk_builder_version_code">Código de versión</string>
+    <string name="apk_builder_orientation">Orientación</string>
+    <string name="apk_builder_choose_icon">Elegir icono (imagen local)</string>
+    <string name="apk_builder_build">Crear paquete de compilación sin conexión</string>
+    <string name="apk_builder_export_package">Exportar paquete ligero del proyecto</string>
+    <string name="apk_builder_progress_preparing">Preparando los recursos del proyecto…</string>
+    <string name="apk_builder_progress_compiling">Creando el paquete de compilación sin conexión…</string>
+    <string name="apk_builder_progress_done">Paquete creado correctamente</string>
+    <string name="apk_builder_result_path">Guardado en: %1$s</string>
+    <string name="apk_builder_error_invalid_name">Nombre de la aplicación no válido</string>
+    <string name="apk_builder_error_invalid_package">ID de la aplicación no válido (usa letras, dígitos y puntos)</string>
+    <string name="apk_builder_error_invalid_version">Versión no válida (se requiere un nombre y un código mayor que 0)</string>
+    <string name="apk_builder_error_no_toolchain">No se encontraron las herramientas de compilación Android en este dispositivo. Se guardó el paquete ligero del proyecto y el comando de compilación sin conexión; compílalo con Android SDK en un ordenador sin conexión a Internet.</string>
+    <string name="apk_builder_saved">Paquete guardado como %1$s</string>
+    <string name="apk_builder_build_command">Comando de compilación sin conexión: %1$s</string>
+    <string name="apk_builder_packaging">Empaquetando solo los recursos del proyecto que se usan realmente…</string>
+    <string name="apk_builder_local_limit">Se encontraron herramientas de compilación en la carpeta interna de la aplicación, pero Android no permite a este proceso ejecutar Gradle/AAPT ni firmar un APK runtime completo. Se guardó el paquete ligero del proyecto con el comando de compilación sin conexión exacto en standalone-build.json y README-OFFLINE-BUILD.txt.</string>
+    <string name="apk_builder_project_section">Proyecto para exportar</string>
+    <string name="apk_builder_project_info">Proyecto: %1$s\nEscenas: %2$d\nObjetos (incluidos los grupos): %3$d\nScripts: %4$d\nFondos/disfraces (looks): %5$d\nSonidos: %6$d</string>
+    <string name="apk_builder_project_size">Tamaño aproximado de los recursos incluidos del proyecto: %1$s</string>
+    <string name="apk_builder_project_missing_files">Aviso: faltan %1$d archivo(s) referenciados en este dispositivo. La exportación fallará hasta que se restauren.</string>
+    <string name="apk_builder_contents_title">Contenido del paquete</string>
+    <string name="apk_builder_contents_body">• project.zip: code.xml y solo las imágenes/sonidos que usan realmente tus objetos.\n• icon.png (opcional): el icono de inicio que elegiste, o la captura del proyecto.\n• standalone-build.json: nombre de la app, paquete, versión, orientación y permisos detectados.\n• README-OFFLINE-BUILD.txt: el comando exacto de Gradle sin conexión para compilar el APK instalable en un ordenador.\nNo se incluyen: pantallas del editor/comunidad, cachés, datos de deshacer ni archivos temporales.</string>
+    <string name="apk_builder_permissions_title">Permisos que pueden requerir tus bloques</string>
+    <string name="apk_builder_permissions_none">No se detectó ningún permiso adicional a partir de tus bloques.</string>
+    <string name="apk_builder_permissions_item">%1$s — %2$s</string>
+    <string name="apk_builder_perm_camera">Lo usan los bloques de cámara, foto y detección de rostros/poses/texto.</string>
+    <string name="apk_builder_perm_record_audio">Lo usan los bloques de micrófono/grabación.</string>
+    <string name="apk_builder_perm_location">Lo usan los bloques de GPS/ubicación.</string>
+    <string name="apk_builder_perm_bluetooth">Lo usan los bloques de Bluetooth (robots/extensiones).</string>
+    <string name="apk_builder_perm_wifi">Lo usan los bloques relacionados con Wi-Fi/Cast.</string>
+    <string name="apk_builder_perm_vibrate">Lo usan los bloques de vibración.</string>
+    <string name="apk_builder_perm_nfc">Lo usan los bloques NFC.</string>
+    <string name="apk_builder_perm_storage_read">Lo usan los bloques que leen el almacenamiento del dispositivo.</string>
+    <string name="apk_builder_perm_storage_write">Lo usan los bloques que escriben en el almacenamiento del dispositivo.</string>
+    <string name="apk_builder_perm_generic">Lo requiere uno o más bloques de este proyecto.</string>
+    <string name="apk_builder_destination_section">Carpeta de destino</string>
+    <string name="apk_builder_destination_choose">Elegir carpeta de destino</string>
+    <string name="apk_builder_destination_current">Destino: %1$s</string>
+    <string name="apk_builder_destination_default">Carpeta interna de la app (CatrustExports): %1$s</string>
+    <string name="apk_builder_destination_selected">Carpeta elegida: %1$s</string>
+    <string name="apk_builder_destination_saved">Guardado en la carpeta elegida como: %1$s</string>
+    <string name="apk_builder_destination_error">No se pudo usar la carpeta elegida para escribir.</string>
+    <string name="apk_builder_result_size">Tamaño del paquete guardado: %1$s</string>
+    <string name="apk_builder_error_generic">Error al crear el paquete: %1$s</string>
+    <string-array name="apk_builder_orientations">
+        <item>Vertical</item>
+        <item>Horizontal</item>
+        <item>Automática (sensor)</item>
+    </string-array>
 </resources>
