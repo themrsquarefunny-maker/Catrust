@@ -335,6 +335,141 @@ class GroupUiTest {
         assertEquals(GroupHierarchy.getGroupId(inner), moved!!.parentGroupId)
     }
 
+    private fun createNestedProject(
+        projectName: String,
+        outerCollapsed: Boolean,
+        innerCollapsed: Boolean
+    ): Triple<Project, GroupSprite, GroupSprite> {
+        val project = Project(
+            ApplicationProvider.getApplicationContext(), projectName
+        )
+        createdProjects.add(project.name)
+        val outer = GroupSprite("Grupo")
+        outer.setCollapsed(outerCollapsed)
+        project.defaultScene.addSprite(outer)
+        val inner = GroupSprite("Grupo (1)")
+        inner.setCollapsed(innerCollapsed)
+        project.defaultScene.addSprite(inner)
+        GroupHierarchy.reparent(project.defaultScene, inner, outer)
+        projectManager.currentProject = project
+        projectManager.currentlyEditedScene = project.defaultScene
+        return Triple(project, outer, inner)
+    }
+
+    @Test
+    fun dragObjectFromBelowOntoSubgroupHeader_entersSubgroup() {
+        val (project, outer, inner) = createNestedProject(
+            "GroupUiNestedDragSubgroupTest", outerCollapsed = false, innerCollapsed = false
+        )
+        project.defaultScene.addSprite(Sprite("Mi actor u objeto (2)"))
+        baseActivityTestRule.launchActivity()
+
+        assertEquals(
+            listOf("Background", "Grupo", "Grupo (1)", "Mi actor u objeto (2)"),
+            visibleItemNames()
+        )
+
+        // Visible list: Background(0), Grupo(1), Grupo (1)(2), Object(3).
+        // Drag the object up onto the subgroup header, like a user would.
+        onView(withId(R.id.recycler_view)).perform(
+            actionOnItemAtPosition<RecyclerView.ViewHolder>(3, dragToPosition(2))
+        )
+
+        onView(withText("Mi actor u objeto (2)")).check(matches(isDisplayed()))
+        assertEquals(
+            listOf("Background", "Grupo", "Grupo (1)", "Mi actor u objeto (2)"),
+            visibleItemNames()
+        )
+        val scene = projectManager.currentlyEditedScene
+        val moved = scene.spriteList.firstOrNull { it.name == "Mi actor u objeto (2)" }
+        assertNotNull("Object must not be lost by the drag", moved)
+        assertTrue("Object must become a group item", moved is GroupItemSprite)
+        assertEquals(
+            "Object dropped on the subgroup header must land inside the subgroup",
+            GroupHierarchy.getGroupId(inner), moved!!.parentGroupId
+        )
+        assertFalse(inner.isCollapsed)
+        assertFalse(outer.isCollapsed)
+    }
+
+    @Test
+    fun dragObjectFromBelowOntoCollapsedOuterGroup_entersAndExpands() {
+        val (project, outer, _) = createNestedProject(
+            "GroupUiNestedDragOuterTest", outerCollapsed = true, innerCollapsed = false
+        )
+        project.defaultScene.addSprite(Sprite("Mi actor u objeto (2)"))
+        baseActivityTestRule.launchActivity()
+
+        // Outer group collapsed: only its header and the root object are visible.
+        assertEquals(
+            listOf("Background", "Grupo", "Mi actor u objeto (2)"),
+            visibleItemNames()
+        )
+
+        // Visible list: Background(0), Grupo(1), Object(2). Drag up onto the header.
+        onView(withId(R.id.recycler_view)).perform(
+            actionOnItemAtPosition<RecyclerView.ViewHolder>(2, dragToPosition(1))
+        )
+
+        onView(withText("Mi actor u objeto (2)")).check(matches(isDisplayed()))
+        val scene = projectManager.currentlyEditedScene
+        val moved = scene.spriteList.firstOrNull { it.name == "Mi actor u objeto (2)" }
+        assertNotNull("Object must not be lost by the drag", moved)
+        assertTrue(moved is GroupItemSprite)
+        assertEquals(GroupHierarchy.getGroupId(outer), moved!!.parentGroupId)
+        assertFalse("Outer group must expand after the drop", outer.isCollapsed)
+        assertEquals(
+            listOf("Background", "Grupo", "Grupo (1)", "Mi actor u objeto (2)"),
+            visibleItemNames()
+        )
+    }
+
+    @Test
+    fun dragObjectBetweenGroups_movesWithoutDuplicationOrLoss() {
+        val (project, outer, inner) = createNestedProject(
+            "GroupUiNestedMoveBetweenTest", outerCollapsed = false, innerCollapsed = false
+        )
+        val item = Sprite("Mi actor u objeto (2)")
+        project.defaultScene.addSprite(item)
+        GroupHierarchy.reparent(project.defaultScene, item, inner)
+        baseActivityTestRule.launchActivity()
+
+        assertEquals(
+            listOf("Background", "Grupo", "Grupo (1)", "Mi actor u objeto (2)"),
+            visibleItemNames()
+        )
+
+        // Step 1: drag the object up onto the subgroup header (stays inside).
+        onView(withId(R.id.recycler_view)).perform(
+            actionOnItemAtPosition<RecyclerView.ViewHolder>(3, dragToPosition(2))
+        )
+        onView(withText("Mi actor u objeto (2)")).check(matches(isDisplayed()))
+
+        // Step 2: drag it further up onto the outer group header (moves out
+        // of the subgroup into the outer group, without duplication).
+        onView(withId(R.id.recycler_view)).perform(
+            actionOnItemAtPosition<RecyclerView.ViewHolder>(3, dragToPosition(1))
+        )
+
+        onView(withText("Mi actor u objeto (2)")).check(matches(isDisplayed()))
+        val scene = projectManager.currentlyEditedScene
+        val matchesByName = scene.spriteList.filter { it.name == "Mi actor u objeto (2)" }
+        assertEquals(
+            "Object must exist exactly once after moving between groups",
+            1, matchesByName.size
+        )
+        val moved = matchesByName.first()
+        assertTrue(moved is GroupItemSprite)
+        assertEquals(
+            "Object must now be a direct child of the outer group",
+            GroupHierarchy.getGroupId(outer), moved.parentGroupId
+        )
+        assertEquals(
+            listOf("Background", "Grupo", "Grupo (1)", "Mi actor u objeto (2)"),
+            visibleItemNames()
+        )
+    }
+
     private fun visibleItemNames(): List<String> {
         var names: List<String> = emptyList()
         val activity = baseActivityTestRule.activity

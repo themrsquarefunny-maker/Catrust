@@ -48,6 +48,8 @@ def main(path: str) -> None:
             fh.write("## APK size audit\n\n```\n" + "\n".join(lines) + "\n```\n")
     for line in lines:
         print(line)
+        if os.environ.get("GITHUB_ACTIONS"):
+            print("::notice::" + line[:400])
 
 
 if __name__ == "__main__":
