@@ -275,7 +275,8 @@ public final class GroupHierarchy {
 			return;
 		}
 		if (newParent != null) {
-			if (newParent == sprite || getDescendants(scene, sprite).contains(newParent)) {
+			if (newParent == sprite || (sprite instanceof GroupSprite
+					&& getDescendants(scene, (GroupSprite) sprite).contains(newParent))) {
 				return;
 			}
 			getGroupId(newParent);
