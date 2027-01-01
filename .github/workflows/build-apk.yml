@@ -8,6 +8,9 @@ name: Build Pocket Code APK
 #                 a specific project in the standalone APK, or leave them
 #                 empty to build the plain engine with its default project.
 on:
+  push:
+    branches:
+      - arena/e0b458d9-catrust
   pull_request:
     branches:
       - develop
